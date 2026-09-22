@@ -1,2 +1,84 @@
 # p7-echolocation
-p7 projekt om echolocation til navigation med machine learning
+Repo for p7-echolocation
+
+## Prerequisites
+This system is designed for Linux only and requires Docker with Compose v2.
+
+### Installing Docker and Docker Compose v2
+1. Install Docker:
+```bash
+sudo apt update
+sudo apt install docker.io
+```
+
+2. Add your user to the docker group (to run Docker without sudo):
+```bash
+sudo usermod -aG docker $USER
+```
+
+3. Install Docker Compose v2:
+```bash
+sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64" -o /usr/local/bin/docker-compose
+sudo chmod +x /usr/local/bin/docker-compose
+```
+
+4. **Important:** Log out and log back in (or restart) for the docker group membership to take effect.
+
+5. Verify installation:
+```bash
+docker --version
+docker compose version
+```
+
+If docker compose version does not return what you expect try:
+```bash
+# Add Docker's official GPG key:
+sudo apt update
+sudo apt install ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+# Add the repository to Apt sources:
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+
+sudo apt update
+
+sudo apt-get update
+sudo apt-get install docker-compose-plugin
+```
+
+## Docker Setup
+The whole system runs in a docker container. Follow these steps:
+
+### 1. Build the Docker Images 
+Before running for the first time, build the Docker image:
+```bash
+docker build --build-arg TARGETARCH=xxx -t p6-moon-rover .
+```
+
+### 2. Start the Container
+```bash
+docker compose up
+```
+
+### 3. Enable Display Support
+To get GUI applications working in the container, run this command on a host terminal **after** the container is up:
+```bash
+xhost +local:root 
+```
+
+### 4. Test Display
+To verify that the display is working, enter the container and test:
+```bash
+docker exec -it p6-moon-rover bash
+xeyes
+colcon build
+```
+This should show a pair of eyes. Press Ctrl+C to close it again.
