@@ -23,13 +23,37 @@ RUN apt-get update && apt-get install -y \
     python3-rosdep \
     python3-vcstool \
     python3-colcon-common-extensions \
-    ros-jazzy-joy \
     ros-jazzy-diagnostic-updater \
-    ros-jazzy-velodyne-msgs \
     ros-jazzy-rviz2 \
     nano \
-    cmake \
+    vim \
     ros-jazzy-rqt* \
+    ros-jazzy-example-interfaces \
+    python3-pip \
+    python3-venv \
+    usbutils \
+    libasound2-dev \
+    alsa-utils \
+    portaudio19-dev \
     && rm -rf /var/lib/apt/lists/*
 
-RUN apt-get update && apt-get install -y ros-jazzy-example-interfaces && rm -rf /var/lib/apt/lists/*
+# RUN python3 -m venv /opt/metamoth-venv \
+#     && /opt/metamoth-venv/bin/pip install --no-cache-dir metamoth
+
+# ENV PATH="/opt/metamoth-venv/bin:$PATH"
+
+RUN python3 -m venv /opt/p7-venv
+
+RUN /opt/p7-venv/bin/pip install --no-cache-dir \
+    numpy \
+    sounddevice \
+    metamoth
+
+ENV PATH="/opt/p7-venv/bin:$PATH"
+
+RUN echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
+RUN echo "source /home/p7-echolocation/install/setup.bash" >> ~/.bashrc
+RUN echo "cd /home/p7-echolocation" >> ~/.bashrc
+
+ENV ROS_DOMAIN_ID=69
+WORKDIR /home/p7-echolocation

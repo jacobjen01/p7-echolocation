@@ -1,0 +1,31 @@
+services:
+  p7-echolocation:
+    image: p7-echolocation:latest
+    network_mode: host
+    privileged: true
+    environment:
+      - DISPLAY=${DISPLAY}
+      - ROS_DOMAIN_ID=69
+      # zenoh dds setup
+      #- QT_QPA_PLATFORM=xcb
+      #- XAUTHORITY=${XAUTHORITY:-/root/.Xauthority}
+      #- RMW_IMPLEMENTATION=rmw_zenoh_cpp
+      #- ZENOH_CONFIG_OVERRIDE=mode="client";connect/endpoints=["tcp/192.168.1.5:7447"]
+      
+    volumes:
+      - /dev/dri/:/dev/dri
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ../p7-echolocation:/home/p7-echolocation
+      # zenoh dds setup
+      #- ${XAUTHORITY:-/root/.Xauthority}:${XAUTHORITY:-/root/.Xauthority}:ro
+      #- /dev/dri:/dev/dri
+      #- ./cyclonedds.xml:/cyclonedds.xml:ro
+      #- .:/home/moon_rover
+#    user: "1000:1000"
+    container_name: p7-echolocation
+    
+    devices:
+      - /dev:/dev
+
+    stdin_open: true  
+    tty: true
