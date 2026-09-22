@@ -35,6 +35,7 @@ RUN apt-get update && apt-get install -y \
     libasound2-dev \
     alsa-utils \
     portaudio19-dev \
+    x11-apps \
     && rm -rf /var/lib/apt/lists/*
 
 # RUN python3 -m venv /opt/metamoth-venv \

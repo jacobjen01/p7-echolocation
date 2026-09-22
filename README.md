@@ -60,12 +60,21 @@ The whole system runs in a docker container. Follow these steps:
 ### 1. Build the Docker Images 
 Before running for the first time, build the Docker image:
 ```bash
-docker build --build-arg TARGETARCH=xxx -t p6-moon-rover .
+docker compose build
 ```
 
 ### 2. Start the Container
+Regular:
 ```bash
 docker compose up
+```
+Detached (headless):
+```bash
+docker compose up -d
+```
+Enter detached container:
+```bash
+docker exec -it p7-echolocation bash
 ```
 
 ### 3. Enable Display Support
@@ -77,8 +86,13 @@ xhost +local:root
 ### 4. Test Display
 To verify that the display is working, enter the container and test:
 ```bash
-docker exec -it p6-moon-rover bash
+docker exec -it p7-echolocation bash
 xeyes
-colcon build
 ```
 This should show a pair of eyes. Press Ctrl+C to close it again.
+
+### 5. Build ROS workspace
+Inside container do:
+```bash
+colcon build
+```
