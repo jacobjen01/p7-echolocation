@@ -58,7 +58,7 @@ sudo apt-get install docker-compose-plugin
 The whole system runs in a docker container. Follow these steps:
 
 ### 1. Build the Docker Images 
-Before running for the first time, build the Docker image (instead of xxx put either amd64 or arm64 according to which architecture you want to build on):
+Before running for the first time, build the Docker image:
 ```bash
 docker build --build-arg TARGETARCH=xxx -t p6-moon-rover .
 ```
