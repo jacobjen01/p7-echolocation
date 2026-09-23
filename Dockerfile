@@ -48,9 +48,14 @@ RUN python3 -m venv /opt/p7-venv
 RUN /opt/p7-venv/bin/pip install --no-cache-dir \
     numpy \
     sounddevice \
-    metamoth
+    metamoth \
+    pyaudio
 
 ENV PATH="/opt/p7-venv/bin:$PATH"
+
+#RUN apt-get update && apt-get install -y \
+#    python3-pyaudio \
+#    && rm -rf /var/lib/apt/lists/*
 
 RUN echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
 RUN echo "source /home/p7-echolocation/install/setup.bash" >> ~/.bashrc

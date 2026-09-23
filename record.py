@@ -1,7 +1,7 @@
 import sounddevice as sd
 import numpy as np
 
-SAMPLE_RATE = 384000
+SAMPLE_RATE = 192000 #384000
 CHANNELS = 1
 BLOCK_SIZE = 4096
 
