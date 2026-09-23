@@ -1,7 +1,7 @@
 import sounddevice as sd
 import numpy as np
 
-SAMPLE_RATE = 192000 #384000
+SAMPLE_RATE = 384000 #384000
 CHANNELS = 1
 BLOCK_SIZE = 4096
 
@@ -23,7 +23,7 @@ with sd.InputStream(
     channels=CHANNELS,
     dtype="int16",
     blocksize=BLOCK_SIZE,
-    device="hw:1,0",
+    device="hw:0,0",
     callback=callback,
 ):
     print("Streaming AudioMoth...")
