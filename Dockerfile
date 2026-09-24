@@ -36,6 +36,7 @@ RUN apt-get update && apt-get install -y \
     alsa-utils \
     portaudio19-dev \
     x11-apps \
+    python3-numpy \
     && rm -rf /var/lib/apt/lists/*
 
 # RUN python3 -m venv /opt/metamoth-venv \
@@ -43,19 +44,19 @@ RUN apt-get update && apt-get install -y \
 
 # ENV PATH="/opt/metamoth-venv/bin:$PATH"
 
-RUN python3 -m venv /opt/p7-venv
+# RUN python3 -m venv /opt/p7-venv
 
-RUN /opt/p7-venv/bin/pip install --no-cache-dir \
-    numpy \
+# RUN /opt/p7-venv/bin/pip install --no-cache-dir \
+#     sounddevice \
+#     metamoth \
+#     pyaudio
+
+# ENV PATH="/opt/p7-venv/bin:$PATH"
+
+RUN pip3 install --no-cache-dir --break-system-packages \
     sounddevice \
     metamoth \
     pyaudio
-
-ENV PATH="/opt/p7-venv/bin:$PATH"
-
-#RUN apt-get update && apt-get install -y \
-#    python3-pyaudio \
-#    && rm -rf /var/lib/apt/lists/*
 
 RUN echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
 RUN echo "source /home/p7-echolocation/install/setup.bash" >> ~/.bashrc
