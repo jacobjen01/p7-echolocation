@@ -25,6 +25,8 @@ setup(
     entry_points={
         'console_scripts': [
             'recorder = p7_recorder.recorder:main',
+            'publishing_recorder = p7_recorder.publishing_recorder:main',
+            'audio_plotter = p7_recorder.audio_plotter:main',
         ],
     },
 )
