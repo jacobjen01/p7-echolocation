@@ -27,6 +27,7 @@ setup(
             'recorder = p7_recorder.recorder:main',
             'publishing_recorder = p7_recorder.publishing_recorder:main',
             'audio_plotter = p7_recorder.audio_plotter:main',
+            'play = p7_recorder.play:main',
         ],
     },
 )

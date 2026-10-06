@@ -56,7 +56,8 @@ RUN apt-get update && apt-get install -y \
 RUN pip3 install --no-cache-dir --break-system-packages \
     sounddevice \
     metamoth \
-    pyaudio
+    pyaudio \
+    Jetson.GPIO
 
 RUN echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
 RUN echo "source /home/p7-echolocation/install/setup.bash" >> ~/.bashrc
