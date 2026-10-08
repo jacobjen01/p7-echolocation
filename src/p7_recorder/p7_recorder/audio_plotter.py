@@ -272,10 +272,10 @@ def main(args=None):
         plt.title('Chirp Spectrogram')
 
         # Show 0–192 kHz
-        plt.ylim(0, 192)
+        plt.ylim(0, 100)
 
         # Mark every 10 kHz
-        plt.yticks(np.arange(0, 193, 10))
+        plt.yticks(np.arange(0, 101, 10))
 
         plt.colorbar(label='Power [dB]')
 
