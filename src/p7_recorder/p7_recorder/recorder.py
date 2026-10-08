@@ -31,8 +31,8 @@ class Recorder(Node):
         self.sample_counter = 0
 
         # Antal samples vi vil tage henholdsvis før og efter triggeret rammer og chirp emittes. Første tal er antal millisekunder
-        self.pre_samples = int(0.001 * 384000)
-        self.post_samples = int(0.1 * 384000)
+        self.pre_samples = int(0.000 * 384000)
+        self.post_samples = int(0.075 * 384000)
 
 
         GPIO.setmode(GPIO.BOARD)
