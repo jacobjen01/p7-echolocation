@@ -18,9 +18,11 @@ class RecordingClient(Node):
 
         self.declare_parameter('cutoff', 20000)
         self.declare_parameter('plot', 'spectrum')
+        self.declare_parameter('play_sound', True)
 
         self.CUTOFF = self.get_parameter('cutoff').value
         self.PLOT = str(self.get_parameter('plot').value).lower()
+        self.PLAY_SOUND = self.get_parameter('play_sound').value
 
         if self.PLOT not in PLOT_MODES:
             self.get_logger().warn(
@@ -45,6 +47,7 @@ class RecordingClient(Node):
         self.get_logger().info("Calling service")
 
         request = GetRecording.Request()
+        request.play_sound = self.PLAY_SOUND
 
         future = self.client.call_async(request)
 
