@@ -20,6 +20,7 @@ install(
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/GetRecording.srv"
+  "msg/MicRecording.msg"
   DEPENDENCIES std_msgs
 )
 
