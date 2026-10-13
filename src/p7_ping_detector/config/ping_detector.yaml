@@ -1,0 +1,44 @@
+# Ping detector configuration. See docs/ping_detector.md for what each step does.
+# Units: Hz, seconds (_s), milliseconds (_ms), decibels (_db).
+
+sample_rate: 384000          # files with another rate are skipped
+channel: 0                   # AudioMoth recordings are mono
+template: ../templates/ping_template_v1.npz   # relative to this file
+exclude: ['*_reference.wav'] # 52 ms snippets made by recordings/pingcheck.py
+
+filter:
+  bandpass_hz: [20000, 70000]   # chirp band; also removes DC and the 95/190 kHz tones
+  bandpass_order: 4             # Butterworth; the bandpass is order 8 in total
+  notch_hz: [44500, 61450]      # steady tones found inside the band
+  notch_q: 30                   # bandwidth = f / Q, about 1.5-2 kHz
+
+detection:
+  threshold_db: 20          # envelope must exceed noise floor by this much
+  search_ms: 6.0            # peak search after first crossing; >= template length
+  holdoff_s: 0.7            # ignore echoes for this long after a ping
+  min_match: 0.2            # similarity to template (0..1); lower = not a ping, skipped
+  good_match: 0.5           # below this: flag low_match (wrong template / odd geometry)
+  noise_window_s: 0.5       # noise floor = median envelope per window
+  expected_period_s: 1.0
+  period_tolerance_ms: 5.0  # measured jitter is about +-1 ms
+  min_snr_db: 25
+  sidelobe_window_ms: [0.2, 5.0]
+  min_pslr_db: 3
+  clip_level: 0.999         # fraction of full scale
+  clip_min_samples: 2
+  clip_pre_ms: 0.5
+  block_s: 4.0
+
+template_build:
+  length_ms: 5.5
+  pre_ms: 0.5
+  onset_db: -20
+  max_shift_ms: 0.5
+  min_corr: 0.9
+  iterations: 3
+
+plot:
+  start_s: 0.0               # excerpt used for plots
+  seconds: 5.0
+  ping: 0                    # which ping of the excerpt to zoom in on
+  spectrogram_s: 3.0         # spectrogram covers the first seconds of the excerpt
