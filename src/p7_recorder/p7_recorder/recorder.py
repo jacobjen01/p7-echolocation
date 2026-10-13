@@ -20,26 +20,14 @@ class Recorder(Node):
         # Service server sat op med custom srv GetRecording.srv
         self.record_srv = self.create_service(GetRecording, 'get_recording',self.service_callback)
 
+        # Parameter declaration
         self.declare_parameter('sample_rate', 384000)
         self.declare_parameter('channels', 1)
         self.declare_parameter('block_size', 4096) #4096
         # self.declare_parameter('device', 'hw:0,0')
-        self.declare_parameter('microphone_serial', '0384_24AE4B0168646C35')
         self.declare_parameter('deque_size', 40)
-
-        # Counter til at holde styr på hvor mange samples er optaget. Bruges senere til at udregne et sample index
-        self.sample_counter = 0
-
-        # Antal samples vi vil tage henholdsvis før og efter triggeret rammer og chirp emittes. Første tal er antal millisekunder
-        self.pre_samples = int(0.000 * 384000)
-        self.post_samples = int(0.075 * 384000)
-
-
-        GPIO.setmode(GPIO.BOARD)
-
-        self.PIN = 33
-
-        GPIO.setup(self.PIN, GPIO.OUT, initial=GPIO.LOW)
+        # self.declare_parameter('play_sound', True)
+        self.declare_parameter('microphone_serial', '0384_24AE4B0168646C35')
 
         # Parametre til sounddevice
         self.SAMPLE_RATE = self.get_parameter('sample_rate').value
@@ -47,6 +35,7 @@ class Recorder(Node):
         self.BLOCK_SIZE = self.get_parameter('block_size').value
         # self.DEVICE = self.get_parameter('device').value
         self.DEQUE_SIZE = self.get_parameter('deque_size').value
+        # self.PLAY_SOUND = self.get_parameter('play_sound').value
 
         self.MICROPHONE_SERIAL = self.get_parameter('microphone_serial').value
 
@@ -57,6 +46,17 @@ class Recorder(Node):
 
         self.DEVICE = self.find_audiomoth_device(self.MICROPHONE_SERIAL)
 
+        # Counter til at holde styr på hvor mange samples er optaget. Bruges senere til at udregne et sample index
+        self.sample_counter = 0
+
+        # Antal samples vi vil tage henholdsvis før og efter triggeret rammer og chirp emittes. Første tal er antal millisekunder
+        self.pre_samples = int(0.000 * 384000)
+        self.post_samples = int(0.075 * 384000)
+
+        #GPIO setup
+        GPIO.setmode(GPIO.BOARD)
+        self.PIN = 33
+        GPIO.setup(self.PIN, GPIO.OUT, initial=GPIO.LOW)
 
         # buffer
         self.latest = deque(maxlen=self.DEQUE_SIZE)
@@ -141,7 +141,6 @@ class Recorder(Node):
             "Automatic serial-to-ALSA mapping is required."
         )
 
-
     def audio_callback(self, indata, frames, time, status):
         # Callback til lydstream
         if status:
@@ -167,9 +166,11 @@ class Recorder(Node):
         trigger_sample = self.sample_counter
 
         # Trigger external chirp
-        GPIO.output(self.PIN, GPIO.HIGH)
-        time.sleep(0.001)
-        GPIO.output(self.PIN, GPIO.LOW)
+        # if self.PLAY_SOUND:
+        if request.play_sound:
+            GPIO.output(self.PIN, GPIO.HIGH)
+            time.sleep(0.001)
+            GPIO.output(self.PIN, GPIO.LOW)
 
         # --------------------------------------------------
         # WAIT UNTIL WE HAVE ENOUGH AUDIO AFTER THE TRIGGER

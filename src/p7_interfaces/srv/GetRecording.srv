@@ -1,2 +1,3 @@
+bool play_sound
 ---
-std_msgs/Int16MultiArray recording
+MicRecording[] recordings

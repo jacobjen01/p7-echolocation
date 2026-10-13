@@ -1,4 +1,6 @@
 from setuptools import find_packages, setup
+import os
+from glob import glob
 
 package_name = 'p7_recorder'
 
@@ -10,6 +12,7 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        (os.path.join('share', package_name, 'config'), glob('config/*.yaml')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -25,6 +28,7 @@ setup(
     entry_points={
         'console_scripts': [
             'recorder = p7_recorder.recorder:main',
+            'multi_recorder = p7_recorder.multi_recorder:main',
             'publishing_recorder = p7_recorder.publishing_recorder:main',
             'audio_plotter = p7_recorder.audio_plotter:main',
             'play = p7_recorder.play:main',
