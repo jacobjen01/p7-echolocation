@@ -3,7 +3,10 @@ multi_recorder:                     # must match the node name in super().__init
   ros__parameters:
     sample_rate: 384000
     block_size: 4096
-    deque_size: 40
+    buffer_seconds: 5.0        # ring buffer per mic (GetAudio can read this far back)
+    max_samples: 38400         # GetAudio: max samples per mic per call (0.1 s)
+    ping_period_s: 1.0         # pulse the speaker every second; 0 = off (only get_recording pings)
+    gpio_pin: 33
 
 #    mic_ids: ["mic0", "mic1"]     # order = channel order in the response
     mic_ids: ["mic0"]

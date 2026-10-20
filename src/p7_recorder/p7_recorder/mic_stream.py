@@ -1,9 +1,9 @@
 import glob
 import os
 import re
-from collections import deque
+import time
 
-import numpy as np
+from p7_recorder.audio_buffer import AudioBuffer
 import sounddevice as sd
 
 
@@ -49,18 +49,22 @@ def find_audiomoth_cards():
 
 
 class MicStream:
-    # Class to define audiomoths with its own stream, buffer and sample deque
+    # Class to define audiomoths with its own stream and ring buffer
 
-    def __init__(self, mic_id, serial, sample_rate, block_size, deque_size, logger):
+    def __init__(self, mic_id, serial, sample_rate, block_size, buffer_seconds, logger):
         self.mic_id = mic_id
         self.serial = serial
+        self.sample_rate = int(sample_rate)
         self.logger = logger.get_child(mic_id)
 
         self.device_index = self.serial_lookup(serial)
         self.logger.info(f'Serial {serial} -> device {self.device_index}')
 
-        self.sample_counter = 0
-        self.latest = deque(maxlen=deque_size)
+        # Last buffer_seconds of audio + capture time of every block
+        self.buffer = AudioBuffer(int(buffer_seconds * self.sample_rate), self.sample_rate)
+        # Counted in the audio callback, logged elsewhere (no logging in the callback)
+        self.overflows = 0
+        self.status_count = 0
 
         self.stream = sd.InputStream(
             samplerate=sample_rate,
@@ -72,12 +76,27 @@ class MicStream:
         )
 
     def _callback(self, indata, frames, time_info, status):
+        # Runs on PortAudio's audio thread, every block_size samples. Only copy
+        # the data and note the time here: logging or ROS calls can block and
+        # make the driver drop samples.
+        now_ns = time.time_ns()
+        # PortAudio's estimate of how long ago the first sample of this block
+        # was captured (ADC time). Fall back to one block length if unknown.
+        latency = time_info.currentTime - time_info.inputBufferAdcTime
+        if not 0.0 <= latency < 1.0:
+            latency = frames / self.sample_rate
+        lost = bool(status.input_overflow)
         if status:
-            self.logger.warn(f'{self.serial}: {status}')
+            self.status_count += 1
+        if lost:
+            self.overflows += 1
+        self.buffer.write(indata[:, 0], now_ns - int(latency * 1e9),
+                          discontinuity=lost and self.buffer.newest_sample_index > 0)
 
-        samples = indata[:, 0].copy()
-        self.latest.append((self.sample_counter, samples))
-        self.sample_counter += len(samples)
+    @property
+    def sample_counter(self):
+        # Samples recorded so far (= stream index of the next sample)
+        return self.buffer.newest_sample_index
 
     def get_window(self, trigger_sample, pre_samples, post_samples):
         """
@@ -86,34 +105,24 @@ class MicStream:
         If the buffer doesn't cover the whole range, an error is logged and
         the part that exists is returned, so the result can be shorter.
         """
-        # Copy the deque first: the audio callback keeps appending to it
-        # from another thread while we work.
-        blocks = list(self.latest)
-        if not blocks:
-            self.logger.error('No audio in buffer')
-            return np.zeros(0, dtype=np.int16)
+        return self.get_window_chunk(trigger_sample, pre_samples, post_samples).data
 
-        audio = np.concatenate([block for _, block in blocks])
-        first_sample = blocks[0][0]
-
-        start = trigger_sample - pre_samples - first_sample
-        end = trigger_sample + post_samples - first_sample
-
-        if start < 0:
+    def get_window_chunk(self, trigger_sample, pre_samples, post_samples):
+        """Like get_window, but returns an audio_buffer.Chunk (with index and time)."""
+        start = trigger_sample - pre_samples
+        end = trigger_sample + post_samples
+        chunk = self.buffer.window(start, end)
+        if chunk.first_sample_index > start:
             self.logger.error(
-                f'Not enough pre-trigger data (missing {-start} samples). '
-                'Increase deque_size?'
+                f'Not enough pre-trigger data (missing {chunk.first_sample_index - start} '
+                'samples). Increase buffer_seconds?'
             )
-            start = 0
-
-        if end > len(audio):
+        if chunk.first_sample_index + len(chunk.data) < end:
             self.logger.error(
                 f'Not enough post-trigger data: requested end={end}, '
-                f'available={len(audio)}'
+                f'available={chunk.newest_sample_index}'
             )
-            end = len(audio)
-
-        return audio[start:end]
+        return chunk
 
     def start(self):
         self.stream.start()

@@ -1,30 +1,48 @@
-import rclpy
-from rclpy.node import Node
-import numpy as np
-from rclpy.parameter import Parameter
-import Jetson.GPIO as GPIO
+import threading
 import time
 
+from p7_interfaces.msg import PingTrigger
+from p7_interfaces.srv import GetAudio, GetRecording
+from p7_recorder.audio_service import chunk_to_msg, handle_get_audio
 from p7_recorder.mic_stream import MicStream
-from p7_interfaces.msg import MicRecording
-from p7_interfaces.srv import GetRecording
+import rclpy
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
+from rclpy.executors import MultiThreadedExecutor
+from rclpy.node import Node
+from rclpy.parameter import Parameter
+
 
 class MultiRecorder(Node):
+    """
+    Records all AudioMoths into ring buffers and serves the audio.
+
+    Services:
+      get_recording  (GetRecording) fire one ping and return a window around it
+                     (snapshot, used by audio_plotter)
+      get_audio      (GetAudio) streaming: new audio since the caller's cursor
+                     (used by chirp_detector)
+    Topic:
+      ping/trigger   (PingTrigger) every time the ping timer pulses the speaker
+    """
+
     def __init__(self):
         super().__init__('multi_recorder')
-
-        # Service server sat op med custom srv GetRecording.srv
-        self.record_srv = self.create_service(GetRecording, 'get_recording',self.service_callback)
 
         # Parameter declaration
         self.declare_parameter('sample_rate', 384000)
         self.declare_parameter('block_size', 4096)
-        self.declare_parameter('deque_size', 40)
+        self.declare_parameter('buffer_seconds', 5.0)      # ring buffer length per mic
+        self.declare_parameter('max_samples', 38400)       # GetAudio default cap per mic (0.1 s)
+        self.declare_parameter('ping_period_s', 0.0)       # > 0: pulse the speaker this often
+        self.declare_parameter('gpio_pin', 33)
 
         # Parametre til sounddevice
         self.SAMPLE_RATE = self.get_parameter('sample_rate').value
         self.BLOCK_SIZE = self.get_parameter('block_size').value
-        self.DEQUE_SIZE = self.get_parameter('deque_size').value
+        self.BUFFER_SECONDS = float(self.get_parameter('buffer_seconds').value)
+        self.MAX_SAMPLES = int(self.get_parameter('max_samples').value)
+        self.PING_PERIOD = float(self.get_parameter('ping_period_s').value)
+        self.PIN = int(self.get_parameter('gpio_pin').value)
 
         # Declaration for mics using yaml config
         self.declare_parameter('mic_ids', Parameter.Type.STRING_ARRAY)
@@ -48,7 +66,7 @@ class MultiRecorder(Node):
                 cfg['serial'],
                 self.SAMPLE_RATE,
                 self.BLOCK_SIZE,
-                self.DEQUE_SIZE,
+                self.BUFFER_SECONDS,
                 self.get_logger(),
             )
             mic.logger.info(f'Mic {mic.mic_id} with serial {mic.serial} started')
@@ -57,19 +75,77 @@ class MultiRecorder(Node):
         for mic in self.mics:
             mic.start()
 
-        # Antal samples vi vil tage henholdsvis før og efter triggeret rammer og chirp emittes. Første tal er antal millisekunder
+        # Antal samples vi vil tage henholdsvis før og efter triggeret rammer og chirp emittes.
+        # Første tal er antal millisekunder
         self.pre_samples = int(0.000 * self.SAMPLE_RATE)
         self.post_samples = int(0.075 * self.SAMPLE_RATE)
 
-        #GPIO setup
-        GPIO.setmode(GPIO.BOARD)
-        self.PIN = 33
-        GPIO.setup(self.PIN, GPIO.OUT, initial=GPIO.LOW)
+        # GPIO is set up on first use, so this file can be imported on a PC
+        # without Jetson.GPIO (the replay node shares code with it)
+        self._gpio = None
+        self._gpio_lock = threading.Lock()
 
-        self.get_logger().info("Audiomoth recorder ready")
+        # Each service gets its own callback group, and main() uses a
+        # MultiThreadedExecutor: the snapshot service waits up to ~75 ms for
+        # audio, and must not hold up the streaming service meanwhile.
+        self.record_srv = self.create_service(
+            GetRecording, 'get_recording', self.service_callback,
+            callback_group=MutuallyExclusiveCallbackGroup())
+        self.audio_srv = self.create_service(
+            GetAudio, 'get_audio', self.get_audio_callback,
+            callback_group=MutuallyExclusiveCallbackGroup())
+
+        # Periodic ping: pulse the speaker trigger every ping_period_s
+        self.trigger_pub = self.create_publisher(PingTrigger, 'ping/trigger', 10)
+        self.trigger_count = 0
+        if self.PING_PERIOD > 0:
+            self._setup_gpio()
+            self.ping_timer = self.create_timer(
+                self.PING_PERIOD, self.ping_timer_callback,
+                callback_group=MutuallyExclusiveCallbackGroup())
+            self.get_logger().info(f'Pinging every {self.PING_PERIOD:g} s on GPIO {self.PIN}')
+
+        # Driver problems are counted in the audio callback and logged here
+        self._reported = {mic.mic_id: (0, 0) for mic in self.mics}
+        self.status_timer = self.create_timer(5.0, self.status_timer_callback)
+
+        self.get_logger().info('Audiomoth recorder ready')
+
+    # ------------------------------------------------------------- GPIO
+
+    def _setup_gpio(self):
+        if self._gpio is None:
+            import Jetson.GPIO as GPIO
+            GPIO.setmode(GPIO.BOARD)
+            GPIO.setup(self.PIN, GPIO.OUT, initial=GPIO.LOW)
+            self._gpio = GPIO
+
+    def _pulse(self):
+        # Trigger external chirp: a 1 ms pulse on the GPIO pin
+        with self._gpio_lock:
+            self._setup_gpio()
+            self._gpio.output(self.PIN, self._gpio.HIGH)
+            time.sleep(0.001)
+            self._gpio.output(self.PIN, self._gpio.LOW)
+
+    def ping_timer_callback(self):
+        msg = PingTrigger()
+        msg.mic_ids = [mic.mic_id for mic in self.mics]
+        msg.sample_index = [mic.sample_counter for mic in self.mics]
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.trigger_id = self.trigger_count
+        self._pulse()
+        self.trigger_pub.publish(msg)
+        self.trigger_count += 1
+
+    # --------------------------------------------------------- services
+
+    def get_audio_callback(self, request, response):
+        # Streaming read: new audio since each cursor, copied out of the ring buffers
+        return handle_get_audio(request, response, self.mics, self.MAX_SAMPLES)
 
     def service_callback(self, request, response):
-        self.get_logger().info("Service called")
+        self.get_logger().info('Service called')
 
         # Sample index immediately before triggering the chirp
         trigger_samples = []
@@ -77,11 +153,8 @@ class MultiRecorder(Node):
             trigger_samples.append(mic.sample_counter)
 
         # Trigger external chirp
-        # if self.PLAY_SOUND:
         if request.play_sound:
-            GPIO.output(self.PIN, GPIO.HIGH)
-            time.sleep(0.001)
-            GPIO.output(self.PIN, GPIO.LOW)
+            self._pulse()
 
         # --------------------------------------------------
         # WAIT UNTIL WE HAVE ENOUGH AUDIO AFTER THE TRIGGER
@@ -91,7 +164,7 @@ class MultiRecorder(Node):
 
         timeout = 1.0
         start_time = time.monotonic()
- 
+
         while not all(
             mic.sample_counter >= target
             for mic, target in zip(self.mics, target_samples)
@@ -109,57 +182,49 @@ class MultiRecorder(Node):
 
             time.sleep(0.001)
 
-
         # --------------------------------------------------
-        # Copy current buffer
+        # Copy the window out of each ring buffer
         # --------------------------------------------------
 
-        recordings = []
         for mic, trigger in zip(self.mics, trigger_samples):
-            recording = mic.get_window(trigger, self.pre_samples, self.post_samples)
-            recordings.append(recording)
- 
-            if recording.size == 0:
+            chunk = mic.get_window_chunk(trigger, self.pre_samples, self.post_samples)
+            if chunk.data.size == 0:
                 mic.logger.warn('Empty recording')
-                continue
- 
-            # int32 so abs(-32768) doesn't overflow int16
-            # as_int = recording.astype(np.int32)
-            # mic.logger.info(
-            #     f'{recording.size} samples '
-            #     f'({recording.size / self.SAMPLE_RATE * 1000:.2f} ms), '
-            #     f'peak {np.max(np.abs(as_int))}, '
-            #     f'RMS {np.sqrt(np.mean(as_int.astype(float) ** 2)):.2f}'
-            # )
- 
-        # TODO step 16: return all mics once GetRecording has MicRecording[] recordings.
-        # Until then, return the first mic so the existing client keeps working.
-        for mic, recording in zip(self.mics, recordings):
-            msg = MicRecording()
-            msg.mic_id = mic.mic_id
-            msg.serial = mic.serial
-            msg.data = recording
-            response.recordings.append(msg)
- 
+            response.recordings.append(chunk_to_msg(mic, chunk))
+
         return response
 
+    def status_timer_callback(self):
+        for mic in self.mics:
+            counts = (mic.overflows, mic.status_count)
+            if counts != self._reported[mic.mic_id]:
+                mic.logger.warn(
+                    f'{mic.serial}: {counts[0]} input overflow(s), '
+                    f'{counts[1]} driver status message(s) so far'
+                )
+                self._reported[mic.mic_id] = counts
 
     def destroy_node(self):
         for mic in self.mics:
             mic.close()
-        GPIO.cleanup()
+        if self._gpio is not None:
+            self._gpio.cleanup()
         super().destroy_node()
+
 
 def main(args=None):
     rclpy.init(args=args)
     node = MultiRecorder()
+    executor = MultiThreadedExecutor()
+    executor.add_node(node)
     try:
-        rclpy.spin(node)
+        executor.spin()
     except KeyboardInterrupt:
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
+
 
 if __name__ == '__main__':
     main()
