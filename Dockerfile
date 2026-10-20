@@ -37,6 +37,8 @@ RUN apt-get update && apt-get install -y \
     portaudio19-dev \
     x11-apps \
     python3-numpy \
+    libfftw3-dev \
+    pkg-config \
     && rm -rf /var/lib/apt/lists/*
 
 # RUN python3 -m venv /opt/metamoth-venv \
