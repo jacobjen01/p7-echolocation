@@ -1,5 +1,5 @@
 # config/mics.yaml
-multi_recorder:                     # must match the node name in super().__init__('recorder')
+recorder:                     # must match the node name in super().__init__('recorder')
   ros__parameters:
     sample_rate: 384000
     block_size: 4096

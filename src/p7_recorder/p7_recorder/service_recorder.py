@@ -2,16 +2,17 @@ import rclpy
 from rclpy.node import Node
 import numpy as np
 from rclpy.parameter import Parameter
+from rclpy.exceptions import ParameterUninitializedException
 import Jetson.GPIO as GPIO
 import time
 
-from p7_recorder.mic_stream import MicStream
+from p7_audio_helpers.mic_stream import MicStream
 from p7_interfaces.msg import MicRecording
 from p7_interfaces.srv import GetRecording
 
-class MultiRecorder(Node):
+class ServiceRecorder(Node):
     def __init__(self):
-        super().__init__('multi_recorder')
+        super().__init__('recorder')
 
         # Service server sat op med custom srv GetRecording.srv
         self.record_srv = self.create_service(GetRecording, 'get_recording',self.service_callback)
@@ -28,7 +29,14 @@ class MultiRecorder(Node):
 
         # Declaration for mics using yaml config
         self.declare_parameter('mic_ids', Parameter.Type.STRING_ARRAY)
-        mic_ids = self.get_parameter('mic_ids').value
+        try:
+            mic_ids = self.get_parameter('mic_ids').value
+        except ParameterUninitializedException:
+            self.get_logger().fatal(
+                "Parameter 'mic_ids' not set. Start with 'ros2 launch p7_interfaces launch_mics.launch.py' "
+                "or 'ros2 run p7_recorder recorder --ros-args --params-file "
+                "$(ros2 pkg prefix p7_recorder)/share/p7_recorder/config/mics.yaml'")
+            raise
 
         self.mic_configs = []
         for mic_id in mic_ids:
@@ -152,7 +160,11 @@ class MultiRecorder(Node):
 
 def main(args=None):
     rclpy.init(args=args)
-    node = MultiRecorder()
+    try:
+        node = ServiceRecorder()
+    except ParameterUninitializedException:
+        rclpy.shutdown()
+        return 1
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
