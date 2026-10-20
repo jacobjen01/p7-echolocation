@@ -4,3 +4,5 @@ build/
 .vscode/
 rosbags/
 results/
+__pycache__/
+*.pyc
