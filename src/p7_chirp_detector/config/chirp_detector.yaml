@@ -1,20 +1,9 @@
-# Parameters of the chirp_detector node. Detection thresholds are NOT here:
-# they come from p7_ping_detector/config/ping_detector.yaml (shared with Python).
-chirp_detector:
+# config/chirp_detector.yaml
+chirp_detector:               # must match the node name in super().__init__('chirp_detector')
   ros__parameters:
-    service_name: get_audio          # GetAudio service of multi_recorder / replay_recorder
-    # mic_ids: ["mic0", "mic1"]      # default: all mics the recorder has
-    poll_period_ms: 20.0             # ask for new audio this often
-    request_timeout_ms: 500.0        # no answer -> ask again (same cursors, same audio)
-    max_samples: 38400               # per mic per request (0.1 s); keeps responses small
-    detector_config: ""              # "" = ping_detector.yaml installed with p7_ping_detector
-    template: ""                     # "" = the .yaml next to the template named in that config
-    fft_size: 8192                   # matched-filter FFT size (>= 2 x template length)
-    echo_window_ms: [0.0, 30.0]      # audio after the direct path in ping/echo (~5 m of range)
-    publish_echo_raw: true
-    publish_echo_envelope: true
-    group_tolerance_ms: 20.0         # detections closer than this = the same ping
-    event_timeout_ms: 200.0          # publish an event even if some mics are missing
-    clock_fit_window_s: 10.0         # sample index -> ROS time line, fitted over this long
-    stats_period_s: 10.0             # log speed, lag and CPU this often
-    csv_path: ""                     # also write detections to this CSV (for validation)
+    period_s: 1.0             # call get_recording this often
+    play_sound: true          # make the chirp on every call
+    template: ""              # "" = templates/ping_template_v1.npz in this package
+    threshold_db: 20.0        # the chirp must be this far above the noise floor
+    search_ms: 6.0            # look for the highest point this long after the first crossing
+    min_match: 0.2            # below this it doesn't look like the chirp and is skipped

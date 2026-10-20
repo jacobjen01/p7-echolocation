@@ -1,4 +1,4 @@
-# launch/recorder.launch.py
+# launch/launch_mics.launch.py
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
@@ -7,6 +7,6 @@ from launch_ros.actions import Node
 def generate_launch_description():
     config = os.path.join(get_package_share_directory('p7_recorder'), 'config', 'mics.yaml')
     return LaunchDescription([
-        Node(package='p7_recorder', executable='multi_recorder', name='multi_recorder',
+        Node(package='p7_recorder', executable='service_recorder', name='recorder',
              parameters=[config], output='screen'),
     ])

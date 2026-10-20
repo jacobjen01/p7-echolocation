@@ -2,37 +2,23 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>p7_chirp_detector</name>
-  <version>0.1.0</version>
-  <description>
-    Real-time ping (chirp) detector for the echolocation tower (C++). Pulls audio from
-    multi_recorder's get_audio service, runs one matched-filter detector per microphone and
-    publishes ping/detection, ping/echo and ping/event. C++ port of p7_ping_detector.
-  </description>
+  <version>0.0.0</version>
+  <description>Finds the chirp in the recordings from get_recording</description>
   <maintainer email="jacobjen01@gmail.com">gr762</maintainer>
   <license>Apache-2.0</license>
 
-  <buildtool_depend>ament_cmake</buildtool_depend>
-  <buildtool_depend>pkg-config</buildtool_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>p7_interfaces</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
 
-  <depend>ament_index_cpp</depend>
-  <depend>builtin_interfaces</depend>
-  <depend>libfftw3</depend>
-  <depend>p7_interfaces</depend>
-  <depend>rclcpp</depend>
-  <depend>std_msgs</depend>
-  <depend>yaml-cpp</depend>
-
-  <!-- detector settings + template are shared with the Python tool -->
-  <exec_depend>p7_ping_detector</exec_depend>
-  <exec_depend>p7_recorder</exec_depend>
-  <exec_depend>launch</exec_depend>
-  <exec_depend>launch_ros</exec_depend>
-
-  <test_depend>ament_cmake_gtest</test_depend>
-  <test_depend>ament_lint_auto</test_depend>
-  <test_depend>ament_lint_common</test_depend>
+  <test_depend>ament_copyright</test_depend>
+  <test_depend>ament_flake8</test_depend>
+  <test_depend>ament_pep257</test_depend>
+  <test_depend>python3-pytest</test_depend>
 
   <export>
-    <build_type>ament_cmake</build_type>
+    <build_type>ament_python</build_type>
   </export>
 </package>
