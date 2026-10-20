@@ -1,0 +1,9 @@
+# Streaming read: the new audio of each microphone since a cursor.
+# The caller keeps one cursor per mic: next from_sample_index = first_sample_index + len(data).
+string[] mic_ids               # which mics; empty = all, in the recorder's order
+uint64[] from_sample_index     # one per mic (same order); 0 or empty = start from the newest data
+uint32 max_samples             # cap per mic per call; 0 = the recorder's default
+---
+bool success
+string message
+MicRecording[] chunks          # one per mic, same order as the request

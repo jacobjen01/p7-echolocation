@@ -9,6 +9,7 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(builtin_interfaces REQUIRED)
 # uncomment the following section in order to fill in
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
@@ -20,8 +21,13 @@ install(
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/GetRecording.srv"
+  "srv/GetAudio.srv"
   "msg/MicRecording.msg"
-  DEPENDENCIES std_msgs
+  "msg/PingDetection.msg"
+  "msg/PingEcho.msg"
+  "msg/PingEvent.msg"
+  "msg/PingTrigger.msg"
+  DEPENDENCIES std_msgs builtin_interfaces
 )
 
 if(BUILD_TESTING)
