@@ -1,7 +1,8 @@
 # Ping detector: design notes
 
-Status: **Phase 1 done**, an offline Python tool for the WAV dataset.
-Phase 2, a real-time C++ ROS 2 node checked against this version, comes later.
+Status: **Phase 1 done**, an offline Python tool for the WAV dataset. It is
+the **reference** for the real-time C++ node (Phase 2, done; see
+[chirp_detector.md](chirp_detector.md)), which gives identical results.
 Code: [`src/p7_ping_detector/`](../src/p7_ping_detector/).
 
 ## 1. What it does
@@ -15,8 +16,9 @@ Every WAV file → a list of pings (chirps). For each ping it gives:
 the speaker to the microphone. Echoes come later and are not separate pings.
 
 The detector is a plain Python library and doesn't import ROS: audio blocks go
-in, detections come out. The command-line tool and the future ROS node are thin
-layers around it.
+in, detections come out. The command-line tool is a thin layer around it. The
+C++ node (`p7_chirp_detector`) is a line-by-line port of it: **change both
+together** and re-run the comparison (chirp_detector.md, section 7).
 
 ## 2. Hardware facts that shape the design
 
@@ -112,6 +114,11 @@ was split into blocks.
    a noise burst produced 33 such candidates (match ≤ 0.11), and the real ping
    right after it was still found.
 5. **Hold-off:** after a ping, ignore 0.7 s (its echoes).
+6. **When a ping is decided:** only once the envelope is known up to
+   6 ms (search) + 5 ms (sidelobe window) after the first crossing, so the
+   peak-to-sidelobe ratio is always measured over the full window. (Before
+   this fix, small blocks could cut that window short; found by the C++
+   validation.)
 
 ### Step 5: Where the ping "starts"
 The template stores an **onset sample**: the first point where its envelope
@@ -155,6 +162,12 @@ detector **refuses** a config whose filter settings differ from the
 template's, because then the template no longer matches. A picture of the
 template is saved next to it (`ping_template_v1.png`).
 
+`build-template` also writes `ping_template_v1.yaml` for the C++ node: the
+template, its complex version, the filter coefficients and the filter's start
+state, all as full-precision numbers, so C++ never designs filters itself.
+For an existing `.npz`, `ping_detect export-template` writes it. A test checks
+that the shipped `.yaml` matches the shipped `.npz`.
+
 ## 7. Plots (`ping_detect plot FILE` or `run --plot`)
 
 | File | Shows |
@@ -171,7 +184,8 @@ export PYTHONPATH=src/p7_ping_detector
 python3 -m p7_ping_detector run recordings/ --out results/          # CSVs + summary
 python3 -m p7_ping_detector run recordings/quiet_1s.wav --plot      # + plots
 python3 -m p7_ping_detector plot recordings/pings_book.wav --ping 2 --seconds 3
-python3 -m p7_ping_detector build-template recordings/quiet_1s.wav --out my.npz
+python3 -m p7_ping_detector build-template recordings/quiet_1s.wav --out my.npz   # + my.yaml
+python3 -m p7_ping_detector export-template                          # .npz -> .yaml for C++
 python3 -m p7_ping_detector run recordings/pings3.wav --template my.npz
 
 # inside the Docker container (not on the host):
@@ -187,20 +201,21 @@ Outputs:
 
 All parameters are in [`config/ping_detector.yaml`](../src/p7_ping_detector/config/ping_detector.yaml).
 
-## 9. Notes for the C++ node (Phase 2)
+## 9. The C++ port and two fixes it found
 
-The Python detector is written to be ported line by line:
-- **State per stream:** the biquad filter state, the last L−1 filtered
-  samples (L = template length), the noise-floor windows, `scan` / `hold_until`
-  / `last_pos`, and a short raw buffer for the clipping check.
-- **Per block:** filter → overlap-save FFT correlation with the complex
-  template (FFTW or similar) → running energy (cumulative sum) for the match →
-  scan for threshold crossings → decide a ping once 6 ms of look-ahead
-  is available. Latency is about 6 ms plus the block length. Only the very
-  first 0.5 s waits for the first noise-floor window.
-- **Validation:** feed the same WAV in the same block sizes to both versions
-  and compare `detections.csv`. Expect identical `sample_index` and
-  `sample_pos` within about 0.01 sample.
+The real-time node in `src/p7_chirp_detector` ports this detector line by
+line; see [chirp_detector.md](chirp_detector.md). Validating it against this
+Python version found two bugs **in the Python version**, both fixed:
+
+- **Clipping checked the wrong audio.** After a ping, the raw-audio buffer
+  could be trimmed past its own end, so the next pings' clipping check read
+  audio from up to 0.7 s earlier. It only happened when a ping was decided
+  less than 0.7 s before the end of a block: with 4 s blocks, the last ping of
+  `pings.wav` was wrongly "not clipped"; with 20 ms blocks almost every ping was.
+- **PSLR measured on a cut-off window** with small blocks (see step 4.6).
+
+Both are covered by tests now (results identical for every block size), and
+`results/` was regenerated: `pings.wav` now has 5 of 5 pings clipped.
 
 ## 10. Open points
 
