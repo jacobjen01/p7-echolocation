@@ -97,7 +97,10 @@ class PingDetector:
         self.L = len(template)
         self.n_search = max(1, _ms(d.search_ms, fs))
         self.n_side = (_ms(d.sidelobe_window_ms[0], fs), _ms(d.sidelobe_window_ms[1], fs))
-        self.lookahead = max(self.n_search, self.n_side[1]) + 2
+        # a ping is decided once the whole search window AND the sidelobe
+        # window after the latest possible peak are in, so the result never
+        # depends on how the audio was split into blocks
+        self.lookahead = self.n_search + self.n_side[1] + 2
         self.n_hold = int(round(d.holdoff_s * fs))
         self.n_win = max(1, int(round(d.noise_window_s * fs)))
         self.n_clip_pre = _ms(d.clip_pre_ms, fs)
@@ -298,6 +301,10 @@ class PingDetector:
             self.en = self.en[cut:]
             self.mf0 += cut
         keep_raw = self.scan + int(np.floor(self.onset_offset)) - self.n_clip_pre - 2
+        # never move raw0 past the samples we actually have: after a ping the
+        # scan position jumps ahead by the hold-off, and the next block must
+        # still line up with its true stream index
+        keep_raw = min(keep_raw, self.raw0 + len(self.raw))
         cut = keep_raw - self.raw0
         if cut > 0:
             self.raw = self.raw[cut:]

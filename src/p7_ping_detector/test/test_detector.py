@@ -103,7 +103,18 @@ def test_block_size_does_not_matter(cfg, template, block):
     got, _ = detect_array(x, cfg, template, block_samples=block)
     assert [d.sample_index for d in got] == [d.sample_index for d in ref]
     assert np.allclose([d.sample_pos for d in got], [d.sample_pos for d in ref], atol=1e-6)
+    assert np.allclose([d.pslr_db for d in got], [d.pslr_db for d in ref], atol=1e-9)
     assert [d.flags for d in got] == [d.flags for d in ref]
+
+
+@pytest.mark.parametrize('block', [7680, 100003])
+def test_clipping_check_does_not_depend_on_block_size(cfg, template, block):
+    pos = _positions(4)
+    x = np.clip(recording(pos, 4.2, amplitude=[3.0, 0.05, 3.0, 3.0], seed=12), -1, 32767 / 32768)
+    ref, _ = detect_array(x, cfg, template, block_samples=len(x))
+    got, _ = detect_array(x, cfg, template, block_samples=block)
+    assert [d.clipped for d in ref] == [True, False, True, True]
+    assert [d.clipped_samples for d in got] == [d.clipped_samples for d in ref]
 
 
 def test_ping_cut_at_file_start_is_flagged(cfg, template):

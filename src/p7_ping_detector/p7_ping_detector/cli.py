@@ -1,5 +1,5 @@
 """
-Command-line tool: ``ping_detect run | build-template | plot``.
+Command-line tool: ``ping_detect run | build-template | export-template | plot``.
 
 Examples (from the repository root, without installing anything)::
 
@@ -121,10 +121,21 @@ def cmd_build(args) -> int:
     tpl = build_template(args.inputs, cfg)
     tpl.save(out)
     png = plot_template(tpl, cfg, out.with_suffix('.png'))
+    from .export import export_template_yaml
+    yml = export_template_yaml(tpl, out.with_suffix('.yaml'))
     print(f'template: {len(tpl)} samples ({len(tpl) / tpl.sample_rate * 1e3:.2f} ms), '
           f'onset at sample {tpl.onset_index}, centre {tpl.center_hz / 1000:.1f} kHz, '
           f'filter delay {tpl.filter_delay_samples:.2f} samples')
-    print(f'saved {out} and {png}')
+    print(f'saved {out}, {png} and {yml} (for the C++ detector)')
+    return 0
+
+
+def cmd_export(args) -> int:
+    from .export import export_template_yaml
+    cfg, tpl_path = _load(args)
+    tpl_path = Path(args.template) if args.template else tpl_path
+    out = Path(args.out) if args.out else tpl_path.with_suffix('.yaml')
+    print(f'saved {export_template_yaml(Template.load(tpl_path), out)}')
     return 0
 
 
@@ -160,6 +171,10 @@ def main(argv=None) -> int:
     b.add_argument('inputs', nargs='+', help='WAV files with clean, unclipped pings')
     b.add_argument('--out', help='output .npz (default: the template path in the config)')
 
+    e = sub.add_parser('export-template', help='write a template as YAML for the C++ detector')
+    e.add_argument('template', nargs='?', help='template .npz (default: from config)')
+    e.add_argument('--out', help='output .yaml (default: next to the .npz)')
+
     pl = sub.add_parser('plot', help='diagnostic plots for one or more files')
     pl.add_argument('inputs', nargs='+')
     pl.add_argument('--out', default='results/plots')
@@ -170,7 +185,9 @@ def main(argv=None) -> int:
 
     args = p.parse_args(argv)
     try:
-        return {'run': cmd_run, 'build-template': cmd_build, 'plot': cmd_plot}[args.cmd](args)
+        commands = {'run': cmd_run, 'build-template': cmd_build, 'export-template': cmd_export,
+                    'plot': cmd_plot}
+        return commands[args.cmd](args)
     except (ConfigError, FileNotFoundError, ValueError, RuntimeError) as e:
         print(f'error: {e}', file=sys.stderr)
         return 2
