@@ -19,6 +19,8 @@ services:
       - /dev/dri/:/dev/dri
       - /tmp/.X11-unix:/tmp/.X11-unix
       - ../p7-echolocation:/home/p7-echolocation
+      # bind mount (not "devices") so hotplugged USB mics appear in /dev/snd
+      - /dev:/dev
       # zenoh dds setup
       #- ${XAUTHORITY:-/root/.Xauthority}:${XAUTHORITY:-/root/.Xauthority}:ro
       #- /dev/dri:/dev/dri
@@ -26,9 +28,6 @@ services:
       #- .:/home/moon_rover
 #    user: "1000:1000"
     container_name: p7-echolocation
-    
-    devices:
-      - /dev:/dev
 
     stdin_open: true  
     tty: true
