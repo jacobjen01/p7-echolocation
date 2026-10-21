@@ -19,6 +19,7 @@ from matplotlib.animation import FuncAnimation
 from rclpy.node import Node
 from scipy.signal import butter, sosfilt, sosfilt_zi, spectrogram
 from std_msgs.msg import Int16MultiArray
+from p7_interfaces.msg import MicRecordings
 
 
 PLOT_MODES = ('wave', 'spectrum', 'both')
@@ -35,12 +36,13 @@ class LiveRecordingViewer(Node):
     def __init__(self):
         super().__init__('recording_viewer')
 
-        self.declare_parameter('topic', 'recording')
+        self.declare_parameter('topic', 'recordings')
         self.declare_parameter('cutoff', 20000)
         self.declare_parameter('plot', 'spectrum')
         self.declare_parameter('sample_rate', 384000)
         self.declare_parameter('window', 1.0)
         self.declare_parameter('refresh', 10.0)
+        self.declare_parameter('mic_id_to_show', "mic0")
 
         self.TOPIC = str(self.get_parameter('topic').value)
         self.CUTOFF = float(self.get_parameter('cutoff').value)
@@ -48,6 +50,7 @@ class LiveRecordingViewer(Node):
         self.SAMPLE_RATE = int(self.get_parameter('sample_rate').value)
         self.WINDOW = float(self.get_parameter('window').value)
         self.REFRESH = float(self.get_parameter('refresh').value)
+        self.MIC_ID_TO_SHOW = str(self.get_parameter('mic_id_to_show').value)
 
         if self.PLOT not in PLOT_MODES:
             self.get_logger().warn(
@@ -72,23 +75,28 @@ class LiveRecordingViewer(Node):
         self._lock = threading.Lock() # callback thread vs. plot thread
 
         self.create_subscription(
-            Int16MultiArray, self.TOPIC, self.recording_callback, 10)
+            MicRecordings, self.TOPIC, self.recording_callback, 10)
         self.get_logger().info(f"Listening on '{self.TOPIC}'")
 
     def recording_callback(self, msg):
-        block = np.asarray(msg.data, dtype=np.float64)
-        if block.size == 0:
-            return
+        for mic in msg.recordings:
+            #self.get_logger().info(f"Checking mic {self.MIC_ID_TO_SHOW}")
+            if mic.mic_id == self.MIC_ID_TO_SHOW:
+                #self.get_logger().info(f'hell yeah {self.MIC_ID_TO_SHOW}')
+                block = np.asarray(mic.data, dtype=np.float64)
+                if block.size == 0:
+                    return
 
-        if self._sos is not None:
-            if self._zi is None:
-                # Start the filter settled at the first sample to avoid a startup spike
-                self._zi = sosfilt_zi(self._sos) * block[0]
-            block, self._zi = sosfilt(self._sos, block, zi=self._zi)
+                if self._sos is not None:
+                    if self._zi is None:
+                        # Start the filter settled at the first sample to avoid a startup spike
+                        self._zi = sosfilt_zi(self._sos) * block[0]
+                    block, self._zi = sosfilt(self._sos, block, zi=self._zi)
 
-        with self._lock:
-            self._write(block)
-            self._received += block.size
+                with self._lock:
+                    self._write(block)
+                    self._received += block.size
+                break
 
     def _write(self, block):
         n = self._buf.size

@@ -7,6 +7,6 @@ from launch_ros.actions import Node
 def generate_launch_description():
     config = os.path.join(get_package_share_directory('p7_recorder'), 'config', 'mics.yaml')
     return LaunchDescription([
-        Node(package='p7_recorder', executable='service_recorder', name='recorder',
+        Node(package='p7_cpp_recorder', executable='publishing_recorder', name='recorder',
              parameters=[config], output='screen'),
     ])

@@ -1,17 +1,23 @@
-// Streams the AudioMoth over ALSA and publishes each block on /recording.
+// Streams every AudioMoth in the config over ALSA and publishes one
+// MicRecordings message per block on /recording, with one MicRecording per mic.
 //
-// C++ port of the Python PublishingRecorder (sounddevice -> ALSA directly).
+// C++ port of the Python recorders (sounddevice -> ALSA directly).
 //
-// Parameters:
-//   device       ALSA capture device (default "hw:0,0")
-//   sample_rate  sample rate in Hz (default 384000)
-//   block_size   samples per published message (default 4096)
+// Parameters (see p7_recorder/config/mics.yaml):
+//   mic_ids            list of mic ids; order = order in the published list
+//   mics.<id>.serial   USB serial of the AudioMoth for that id
+//   sample_rate        sample rate in Hz (default 384000)
+//   block_size         samples per mic per published message (default 4096)
 
 #include <alsa/asoundlib.h>
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -19,9 +25,73 @@
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
-#include "std_msgs/msg/int16_multi_array.hpp"
 
-using std_msgs::msg::Int16MultiArray;
+#include "p7_interfaces/msg/mic_recording.hpp"
+#include "p7_interfaces/msg/mic_recordings.hpp"
+
+using p7_interfaces::msg::MicRecording;
+using p7_interfaces::msg::MicRecordings;
+namespace fs = std::filesystem;
+
+static const char * AUDIOMOTH_VENDOR_ID = "16d0";
+static const char * AUDIOMOTH_PRODUCT_ID = "06f3";
+
+// Read a single-line sysfs file, or return "" if it doesn't exist
+static std::string read_sysfs(const fs::path & path)
+{
+  std::ifstream f(path);
+  std::string line;
+  std::getline(f, line);
+  return line;
+}
+
+// Return {usb_serial: alsa_card_number} for every connected AudioMoth.
+// Same lookup as find_audiomoth_cards() in p7_audio_helpers/mic_stream.py:
+// /sys/class/sound/cardN/device points to the USB interface, and its parent
+// is the USB device with the idVendor, idProduct and serial files.
+static std::map<std::string, int> find_audiomoth_cards()
+{
+  std::map<std::string, int> cards;
+  std::error_code ec;
+  for (const auto & entry : fs::directory_iterator("/sys/class/sound", ec)) {
+    const std::string name = entry.path().filename().string();
+    if (name.rfind("card", 0) != 0 || name.size() == 4 ||
+      !std::all_of(name.begin() + 4, name.end(), [](unsigned char c) {return std::isdigit(c);}))
+    {
+      continue;
+    }
+    const int card_number = std::stoi(name.substr(4));
+
+    fs::path interface_path = fs::canonical(entry.path() / "device", ec);
+    if (ec) {
+      continue;
+    }
+    const fs::path usb_device_path = interface_path.parent_path();
+
+    if (read_sysfs(usb_device_path / "idVendor") != AUDIOMOTH_VENDOR_ID ||
+      read_sysfs(usb_device_path / "idProduct") != AUDIOMOTH_PRODUCT_ID)
+    {
+      continue;
+    }
+
+    const std::string serial = read_sysfs(usb_device_path / "serial");
+    if (!serial.empty()) {
+      cards[serial] = card_number;
+    }
+  }
+  return cards;
+}
+
+
+struct MicStream
+{
+  std::string mic_id;
+  std::string serial;
+  std::string device;          // "hw:N,0"
+  snd_pcm_t * pcm = nullptr;
+  uint64_t sample_counter = 0;
+};
+
 
 class PublishingRecorder : public rclcpp::Node
 {
@@ -29,34 +99,76 @@ public:
   PublishingRecorder()
   : Node("recorder")
   {
-    device_ = declare_parameter<std::string>("device", "hw:0,0");
+    declare_parameter("mic_ids", rclcpp::ParameterType::PARAMETER_STRING_ARRAY);
+    std::vector<std::string> mic_ids;
+    try {
+      mic_ids = get_parameter("mic_ids").as_string_array();
+    } catch (const rclcpp::exceptions::ParameterUninitializedException &) {
+      throw std::runtime_error(
+              "Parameter 'mic_ids' not set. Start with 'ros2 run p7_cpp_recorder "
+              "publishing_recorder --ros-args --params-file "
+              "$(ros2 pkg prefix p7_recorder)/share/p7_recorder/config/mics.yaml'");
+    }
+    if (mic_ids.empty()) {
+      throw std::runtime_error("Parameter 'mic_ids' is empty");
+    }
+
+    for (const auto & id : mic_ids) {
+      const std::string key = "mics." + id + ".serial";
+      declare_parameter(key, rclcpp::ParameterType::PARAMETER_STRING);
+
+      MicStream mic;
+      mic.mic_id = id;
+      try {
+        mic.serial = get_parameter(key).as_string();
+      } catch (const rclcpp::exceptions::ParameterUninitializedException &) {
+        throw std::runtime_error("Parameter '" + key + "' not set");
+      }
+      mics_.push_back(mic);
+    }
+
     sample_rate_ = static_cast<unsigned int>(declare_parameter<int>("sample_rate", 384000));
     block_size_ = static_cast<snd_pcm_uframes_t>(declare_parameter<int>("block_size", 4096));
 
-    record_pub_ = create_publisher<Int16MultiArray>("recording", 10);
+    record_pub_ = create_publisher<MicRecordings>("recordings", 10);
 
-    open_device();  // throws on failure
+    // Open every mic before capturing from any. The destructor doesn't run
+    // if the constructor throws, so close what was opened before rethrowing.
+    try {
+      const auto cards = find_audiomoth_cards();
+      for (auto & mic : mics_) {
+        mic.device = serial_lookup(mic, cards);
+        open_device(mic);
+      }
+
+      // Start all streams back to back; otherwise each would start on its
+      // first read, one block after the previous mic
+      for (auto & mic : mics_) {
+        check(snd_pcm_start(mic.pcm), mic.mic_id + ": start");
+      }
+    } catch (...) {
+      close_devices();
+      throw;
+    }
 
     // ALSA reads block, so capture runs on its own thread
     // (the Python version got this from sounddevice's audio thread)
     running_ = true;
     capture_thread_ = std::thread(&PublishingRecorder::capture_loop, this);
 
-    RCLCPP_INFO(get_logger(), "Streaming AudioMoth...");
+    RCLCPP_INFO(get_logger(), "Streaming %zu AudioMoth(s)...", mics_.size());
   }
 
   ~PublishingRecorder() override
   {
-    // A read returns within one block (~11 ms), so the loop sees the flag quickly.
-    // ALSA handles are not thread-safe, so close only after the thread has exited.
+    // A round of reads returns within about one block (~11 ms), so the loop
+    // sees the flag quickly. ALSA handles are not thread-safe, so close only
+    // after the thread has exited.
     running_ = false;
     if (capture_thread_.joinable()) {
       capture_thread_.join();
     }
-    if (pcm_ != nullptr) {
-      snd_pcm_drop(pcm_);
-      snd_pcm_close(pcm_);
-    }
+    close_devices();
   }
 
 private:
@@ -69,73 +181,136 @@ private:
     }
   }
 
-  void open_device()
+  // serial -> ALSA card number (via sysfs) -> "hw:N,0"
+  std::string serial_lookup(const MicStream & mic, const std::map<std::string, int> & cards)
   {
-    check(snd_pcm_open(&pcm_, device_.c_str(), SND_PCM_STREAM_CAPTURE, 0),
-      "Cannot open " + device_);
+    RCLCPP_INFO(get_logger(), "%s: searching for AudioMoth with serial %s",
+      mic.mic_id.c_str(), mic.serial.c_str());
+
+    const auto it = cards.find(mic.serial);
+    if (it == cards.end()) {
+      std::string connected;
+      for (const auto & [s, card] : cards) {
+        connected += (connected.empty() ? "" : ", ") + s;
+      }
+      throw std::runtime_error(
+        mic.mic_id + ": AudioMoth with serial " + mic.serial +
+        " was not found. Connected AudioMoths: " + (connected.empty() ? "none" : connected));
+    }
+
+    const std::string device = "hw:" + std::to_string(it->second) + ",0";
+    RCLCPP_INFO(get_logger(), "%s: serial %s is ALSA card %d -> %s",
+      mic.mic_id.c_str(), mic.serial.c_str(), it->second, device.c_str());
+    return device;
+  }
+
+  void open_device(MicStream & mic)
+  {
+    check(snd_pcm_open(&mic.pcm, mic.device.c_str(), SND_PCM_STREAM_CAPTURE, 0),
+      mic.mic_id + ": cannot open " + mic.device);
 
     snd_pcm_hw_params_t * hw = nullptr;
     snd_pcm_hw_params_alloca(&hw);
-    check(snd_pcm_hw_params_any(pcm_, hw), "hw_params_any");
-    check(snd_pcm_hw_params_set_access(pcm_, hw, SND_PCM_ACCESS_RW_INTERLEAVED), "set_access");
-    check(snd_pcm_hw_params_set_format(pcm_, hw, SND_PCM_FORMAT_S16_LE), "set_format int16");
-    check(snd_pcm_hw_params_set_channels(pcm_, hw, CHANNELS), "set_channels");
+    check(snd_pcm_hw_params_any(mic.pcm, hw), "hw_params_any");
+    check(snd_pcm_hw_params_set_access(mic.pcm, hw, SND_PCM_ACCESS_RW_INTERLEAVED), "set_access");
+    check(snd_pcm_hw_params_set_format(mic.pcm, hw, SND_PCM_FORMAT_S16_LE), "set_format int16");
+    check(snd_pcm_hw_params_set_channels(mic.pcm, hw, CHANNELS), "set_channels");
 
     // Exact rate: on a hw: device a silently different rate would break the spectrograms
-    check(snd_pcm_hw_params_set_rate(pcm_, hw, sample_rate_, 0),
+    check(snd_pcm_hw_params_set_rate(mic.pcm, hw, sample_rate_, 0),
       "set_rate " + std::to_string(sample_rate_));
 
     // One period per published block, and a few periods of slack before an overflow
     snd_pcm_uframes_t period = block_size_;
-    check(snd_pcm_hw_params_set_period_size_near(pcm_, hw, &period, nullptr), "set_period_size");
+    check(snd_pcm_hw_params_set_period_size_near(mic.pcm, hw, &period, nullptr),
+      "set_period_size");
     snd_pcm_uframes_t buffer = period * 8;
-    check(snd_pcm_hw_params_set_buffer_size_near(pcm_, hw, &buffer), "set_buffer_size");
+    check(snd_pcm_hw_params_set_buffer_size_near(mic.pcm, hw, &buffer), "set_buffer_size");
 
-    check(snd_pcm_hw_params(pcm_, hw), "hw_params");
-    check(snd_pcm_prepare(pcm_), "prepare");
+    check(snd_pcm_hw_params(mic.pcm, hw), "hw_params");
+    check(snd_pcm_prepare(mic.pcm), "prepare");
 
-    RCLCPP_INFO(get_logger(), "Opened %s: %u Hz, period %lu, buffer %lu frames",
-      device_.c_str(), sample_rate_,
+    RCLCPP_INFO(get_logger(), "%s: opened %s: %u Hz, period %lu, buffer %lu frames",
+      mic.mic_id.c_str(), mic.device.c_str(), sample_rate_,
       static_cast<unsigned long>(period), static_cast<unsigned long>(buffer));
+  }
+
+  void close_devices()
+  {
+    for (auto & mic : mics_) {
+      if (mic.pcm != nullptr) {
+        snd_pcm_drop(mic.pcm);
+        snd_pcm_close(mic.pcm);
+        mic.pcm = nullptr;
+      }
+    }
+  }
+
+  // Read one block from the mic into rec. Returns false if the block is bad.
+  bool read_block(MicStream & mic, MicRecording & rec)
+  {
+    rec.mic_id = mic.mic_id;
+    rec.serial = mic.serial;
+    rec.first_sample = mic.sample_counter;
+    rec.data.resize(block_size_ * CHANNELS);
+
+    snd_pcm_sframes_t frames = snd_pcm_readi(mic.pcm, rec.data.data(), block_size_);
+
+    if (frames < 0) {
+      // Equivalent of the `status` warning in the sounddevice callback
+      if (frames == -EPIPE) {
+        RCLCPP_WARN(get_logger(), "%s: input overflow", mic.mic_id.c_str());
+      } else {
+        RCLCPP_WARN(get_logger(), "%s: read error: %s",
+          mic.mic_id.c_str(), snd_strerror(static_cast<int>(frames)));
+      }
+      int err = snd_pcm_recover(mic.pcm, static_cast<int>(frames), 1);
+      if (err < 0) {
+        throw std::runtime_error(mic.mic_id + ": cannot recover: " + snd_strerror(err));
+      }
+      return false;
+    }
+    if (frames == 0) {
+      return false;
+    }
+
+    // With one channel, frames == samples
+    rec.data.resize(frames * CHANNELS);
+    mic.sample_counter += static_cast<uint64_t>(frames);
+
+    if (get_logger().get_effective_level() <= rclcpp::Logger::Level::Debug) {
+      auto [mn, mx] = std::minmax_element(rec.data.begin(), rec.data.end());
+      RCLCPP_DEBUG(get_logger(), "%s: samples=%ld, min=%d, max=%d",
+        mic.mic_id.c_str(), static_cast<long>(frames), *mn, *mx);
+    }
+    return true;
   }
 
   void capture_loop()
   {
-    std::vector<int16_t> block(block_size_ * CHANNELS);
-
+    // One round = one block from every mic, in mic_ids order. Each read
+    // blocks until that mic has a full block; meanwhile ALSA buffers the others.
     while (running_ && rclcpp::ok()) {
-      snd_pcm_sframes_t frames = snd_pcm_readi(pcm_, block.data(), block_size_);
+      auto msg = std::make_unique<MicRecordings>();
+      msg->header.stamp = now();
+      msg->recordings.resize(mics_.size());
 
-      if (frames < 0) {
-        // Equivalent of the `status` warning in the sounddevice callback
-        if (frames == -EPIPE) {
-          RCLCPP_WARN(get_logger(), "input overflow");
-        } else {
-          RCLCPP_WARN(get_logger(), "read error: %s", snd_strerror(static_cast<int>(frames)));
+      bool complete = true;
+      try {
+        for (size_t i = 0; i < mics_.size(); ++i) {
+          // Keep reading the rest even after a bad block, so all mics stay one round apart
+          complete = read_block(mics_[i], msg->recordings[i]) && complete;
         }
-        int err = snd_pcm_recover(pcm_, static_cast<int>(frames), 1);
-        if (err < 0) {
-          RCLCPP_ERROR(get_logger(), "Cannot recover: %s", snd_strerror(err));
-          break;
-        }
+      } catch (const std::exception & e) {
+        RCLCPP_ERROR(get_logger(), "%s", e.what());
+        break;
+      }
+
+      // Only publish rounds where every mic delivered, so the list always
+      // holds all mics. first_sample shows any gap after a dropped round.
+      if (!complete) {
         continue;
       }
-      if (frames == 0) {
-        continue;
-      }
-
-      // With one channel, frames == samples
-      auto begin = block.begin();
-      auto end = block.begin() + frames * CHANNELS;
-
-      if (get_logger().get_effective_level() <= rclcpp::Logger::Level::Debug) {
-        auto [mn, mx] = std::minmax_element(begin, end);
-        RCLCPP_DEBUG(get_logger(), "samples=%ld, min=%d, max=%d",
-          static_cast<long>(frames), *mn, *mx);
-      }
-
-      auto msg = std::make_unique<Int16MultiArray>();
-      msg->data.assign(begin, end);
 
       try {
         record_pub_->publish(std::move(msg));
@@ -149,12 +324,11 @@ private:
     }
   }
 
-  std::string device_;
+  std::vector<MicStream> mics_;
   unsigned int sample_rate_;
   snd_pcm_uframes_t block_size_;
 
-  snd_pcm_t * pcm_ = nullptr;
-  rclcpp::Publisher<Int16MultiArray>::SharedPtr record_pub_;
+  rclcpp::Publisher<MicRecordings>::SharedPtr record_pub_;
 
   std::atomic<bool> running_{false};
   std::thread capture_thread_;

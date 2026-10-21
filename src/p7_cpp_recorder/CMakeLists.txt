@@ -10,11 +10,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(p7_interfaces REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(ALSA REQUIRED)
 
 add_executable(publishing_recorder src/publishing_recorder.cpp)
-ament_target_dependencies(publishing_recorder rclcpp std_msgs)
+ament_target_dependencies(publishing_recorder rclcpp std_msgs p7_interfaces)
 target_link_libraries(publishing_recorder ALSA::ALSA)
 
 install(TARGETS publishing_recorder
