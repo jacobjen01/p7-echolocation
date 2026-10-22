@@ -1,0 +1,40 @@
+# config/mics.yaml
+recorder:                     # must match the node name in super().__init__('recorder')
+  ros__parameters:
+    sample_rate: 384000
+    block_size: 4096
+    deque_size: 40
+
+#    mic_ids: ["mic0", "mic1"]     # order = channel order in the response
+    mic_ids: ["mic0", "mic1", "mic2", "mic3", "mic4", "mic5", "mic6"]
+
+    mics:
+      mic0:
+        serial: "0384_240B9E0864084D93"
+        # position: [0.00, 0.00, 0.00]
+      mic1:
+        serial: "0384_2421380164084F22"
+        # position: [0.00, 0.00, 0.00]
+      mic2:
+        serial: "0384_24EBA20564084F22"
+        # position: [0.00, 0.00, 0.00]
+      mic3:
+        serial: "0384_2455340264084E25"
+        # position: [0.00, 0.00, 0.00]
+      mic4:
+        serial: "0384_24FCBD0864934D78"
+        # position: [0.00, 0.00, 0.00]
+      mic5:
+        serial: "0384_24EBA20564084DA0"
+        # position: [0.00, 0.00, 0.00]
+      mic6:
+        serial: "0384_2455340264084E83"
+        # position: [0.00, 0.00, 0.00]
+      # mic7:
+      #  serial: "0384_24AE4B0168646C35"
+#        position: [0.00, 0.00, 0.00]   # metres, robot frame
+
+
+#      micx:
+#        serial: "0384_XXXXXXXXXXXXXXXX"
+#        position: [0.10, 0.00, 0.00]

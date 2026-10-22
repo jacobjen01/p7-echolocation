@@ -11,6 +11,7 @@
 
   <depend>rclcpp</depend>
   <depend>std_msgs</depend>
+  <depend>p7_interfaces</depend>
   <depend>libasound2-dev</depend>
 
   <export>

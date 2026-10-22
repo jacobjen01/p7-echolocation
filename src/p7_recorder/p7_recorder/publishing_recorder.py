@@ -23,7 +23,7 @@ class PublishingRecorder(Node):
             channels=self.CHANNELS,
             dtype="int16",
             blocksize=self.BLOCK_SIZE,
-            device="hw:0,0",
+            device="hw:3,0",
             callback=self.audio_callback,
         )
         self.stream.start()
