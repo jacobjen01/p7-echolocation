@@ -96,3 +96,13 @@ Inside container do:
 ```bash
 colcon build
 ```
+
+
+## Connecting to the LiDAR
+
+- Converter IP: 192.168.0.7 (TCP port 20108, baud 1000000)
+- Set laptop/Jetson wired IP to 192.168.0.x, e.g. 192.168.0.100/24
+- Start driver:
+  ros2 run sllidar_ros2 sllidar_node --ros-args -p channel_type:=tcp -p tcp_ip:=192.168.0.7 -p tcp_port:=20108 -p frame_id:=laser -p angle_compensate:=true
+- Save a point cloud:
+  ros2 run p7_lidar scan_to_cloud   (Ctrl+C saves to lidar_data/lidar_cloud.ply)
