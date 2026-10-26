@@ -98,7 +98,13 @@ colcon build
 ```
 
 
-## Connecting to the LiDAR
+### Connecting to the LiDAR
+A config file (config/lidar.yaml) has been made to hold the args so we do not need to pass them every time. Instead of doing what is written later just do
+```bash
+ros2 launch p7_interfaces launch_lidar.launch.py
+```
+
+If it does not work make sure the network setup below is correct:
 
 - Converter IP: 192.168.0.7 (TCP port 20108, baud 1000000)
 - Set laptop/Jetson wired IP to 192.168.0.x, e.g. 192.168.0.100/24

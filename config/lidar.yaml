@@ -1,0 +1,8 @@
+# config/mics.yaml
+sllidar_node:                     # must match the node name in super().__init__('recorder')
+  ros__parameters:
+    channel_type: tcp
+    tcp_ip: 192.168.0.7
+    tcp_port: 20108
+    frame_id: laser
+    angle_compensate: true
