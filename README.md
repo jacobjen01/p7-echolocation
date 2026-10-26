@@ -112,3 +112,10 @@ If it does not work make sure the network setup below is correct:
   ros2 run sllidar_ros2 sllidar_node --ros-args -p channel_type:=tcp -p tcp_ip:=192.168.0.7 -p tcp_port:=20108 -p frame_id:=laser -p angle_compensate:=true
 - Save a point cloud:
   ros2 run p7_lidar scan_to_cloud   (Ctrl+C saves to lidar_data/lidar_cloud.ply)
+  
+### SSH into jetson
+To ssh into the jetson nano connect to the tplink router and run the following command:
+```bash
+ssh -x gr762@192.168.0.101
+```
+The Jetson has a reserved ip in the router so no need to mess with your ipv4 settings and static ips
