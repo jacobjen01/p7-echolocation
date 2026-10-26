@@ -96,3 +96,10 @@ Inside container do:
 ```bash
 colcon build
 ```
+
+### SSH into jetson
+To ssh into the jetson nano connect to the tplink router and run the following command:
+```bash
+ssh -x gr762@192.168.0.101
+```
+The Jetson has a reserved ip in the router so no need to mess with your ipv4 settings and static ips
