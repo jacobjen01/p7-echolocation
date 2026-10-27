@@ -132,7 +132,6 @@ def extract_audio_segment(audio_data, sample_rate, start_time, end_time):
         sample_rate (int): The sample rate of the audio data.
         start_time (float): The start time in seconds.
         end_time (float): The end time in seconds.
-        order (int): The order of the filter. Default is 4.
     Returns:
         numpy array: The extracted audio segment.
     """ 
@@ -162,24 +161,49 @@ def band_pass_filter(audio_data, sample_rate, lowcut, highcut, order=4):
     return filtered_audio
 
 
-def design_bandpass(audio_data, sample_rate, low_hz, high_hz, order=4):
+def design_bandpass(sample_rate, low_hz, high_hz, order=4):
     """
-    Function to apply a band-pass filter to the audio data.
+    Design a digital Butterworth band-pass filter.
     Args:
-        audio_data (numpy array): The audio data.
         sample_rate (int): The sample rate of the audio data.
-        lowcut (float): The low cut-off frequency in Hz.
-        highcut (float): The high cut-off frequency in Hz.
+        low_hz (float): The low cut-off frequency in Hz.
+        high_hz (float): The high cut-off frequency in Hz.
         order (int): The order of the filter. Default is 4.
     Returns:
-        numpy array: The filtered audio data.
+        sos (numpy array): Second-Order Sections. Numerical coefficients that describe how the filter should behave.
     """
-    audio_data = audio_data.astype(np.float64)
     nyquist = 0.5 * sample_rate
     low = low_hz / nyquist    # Normalize the low cut-off frequency
     high = high_hz / nyquist
     sos = butter(order, [low, high], btype='bandpass', output='sos')
     return sos
+
+
+def apply_bandpass(sos, audio_data, zi=None):
+    """
+    Apply an SOS band-pass filter to audio data.
+
+    Args:
+        sos (numpy.ndarray): SOS filter coefficients.
+        audio_data (numpy.ndarray): Input mono audio samples.
+        zi (numpy.ndarray or None): Initial filter state.
+            If None, start with zero-valued states.
+
+    Returns:
+        filtered_audio (numpy.ndarray): Filtered audio samples.
+        zf (numpy.ndarray): Final filter state, reusable
+                            as zi for the next audio chunk.
+    """
+    audio_data = np.asarray(audio_data, dtype=np.float64)
+
+    # Initialize the filter state for the first chunk.
+    if zi is None:
+        zi = np.zeros((sos.shape[0], 2), dtype=np.float64)
+
+    # Filter the audio and retrieve the final filter state.
+    filtered_audio, zf = sosfilt(sos, audio_data, zi=zi)
+
+    return filtered_audio, zf
 
 
 def matched_filter(signal, template):
@@ -277,6 +301,8 @@ if __name__ == "__main__":
     #     threshold_amplitude = compute_threshold(envelope_output)
     #     print(find_pings(envelope_output, sample_rate, threshold_amplitude, template))
 
+    
+
     sample_rate, audio_data = read_wav_file("recordings/data/quiet_1s.wav")
     filtered_audio= band_pass_filter(audio_data, sample_rate, lowcut=20000, highcut=70000, order=4)
     time_now = time.time()
@@ -288,6 +314,23 @@ if __name__ == "__main__":
     #plot_matched_filter_output(matched_output, sample_rate)
     time_spent = time.time()-time_now
     print(time_spent)
+
+    x = audio_data[:3 * sample_rate]          # first 3 s, raw
+
+    # A: all at once
+    sos = design_bandpass(sample_rate, low_hz=20000, high_hz=70000, order=4)
+    a, _ = apply_bandpass(sos, x)
+
+    # B: in blocks of 4096, carrying the memory
+    blocks_b = []
+    zi = None
+    for start in range(0, len(x), 4096):
+        block = x[start:start + 4096]
+        # filter this block, starting with zi, and keep the new memory as zi for the next block
+        # add the filtered block to blocks_b
+    b = np.concatenate(blocks_b)
+
+    # C: like B, but WITHOUT carrying the memory (start empty for every block)
           
 
 

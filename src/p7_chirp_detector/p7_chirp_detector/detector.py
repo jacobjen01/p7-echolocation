@@ -1,11 +1,8 @@
-"""Signall proccesing node for detecting ultrasound chirp."""
+"""Signal proccesing script for detecting ultrasound chirp."""
 
 import scipy
-from scipy.io import wavfile
 from scipy.signal import butter, sosfilt, correlate
 import numpy as np
-
-
 
 
 def extract_audio_segment(audio_data, sample_rate, start_time, end_time):
@@ -16,7 +13,6 @@ def extract_audio_segment(audio_data, sample_rate, start_time, end_time):
         sample_rate (int): The sample rate of the audio data.
         start_time (float): The start time in seconds.
         end_time (float): The end time in seconds.
-        order (int): The order of the filter. Default is 4.
     Returns:
         numpy array: The extracted audio segment.
     """ 
@@ -25,26 +21,46 @@ def extract_audio_segment(audio_data, sample_rate, start_time, end_time):
     return audio_data[start_sample:end_sample]
 
 
-
-def band_pass_filter(audio_data, sample_rate, lowcut, highcut, order=4):
+def design_bandpass(sample_rate, low_hz, high_hz, order=4):
     """
-    Function to apply a band-pass filter to the audio data.
+    Design a digital Butterworth band-pass filter.
     Args:
-        audio_data (numpy array): The audio data.
         sample_rate (int): The sample rate of the audio data.
-        lowcut (float): The low cut-off frequency in Hz.
-        highcut (float): The high cut-off frequency in Hz.
+        low_hz (float): The low cut-off frequency in Hz.
+        high_hz (float): The high cut-off frequency in Hz.
         order (int): The order of the filter. Default is 4.
     Returns:
-        numpy array: The filtered audio data.
+        sos (numpy array): Second-Order Sections. Numerical coefficients that describe how the filter should behave.
     """
-    audio_data = audio_data.astype(np.float64)
     nyquist = 0.5 * sample_rate
-    low = lowcut / nyquist    # Normalize the low cut-off frequency
-    high = highcut / nyquist
+    low = low_hz / nyquist    # Normalize the low cut-off frequency
+    high = high_hz / nyquist
     sos = butter(order, [low, high], btype='bandpass', output='sos')
-    filtered_audio = sosfilt(sos, audio_data)   # Apply the filter to the audio data only forward
-    return filtered_audio
+    return sos
+
+
+def apply_bandpass(sos, audio_data, zi=None):
+    """
+    Apply an SOS band-pass filter to audio data.
+
+    Args:
+        sos (numpy.ndarray): SOS filter coefficients.
+        audio_data (numpy.ndarray): Input mono audio samples.
+        zi (numpy.ndarray or None): Initial filter state.
+            If None, start with zero-valued states.
+
+    Returns:
+        filtered_audio (numpy.ndarray): Filtered audio samples.
+        zf (numpy.ndarray): Final filter state, reusable
+                            as zi for the next audio chunk.
+    """
+    audio_data = np.asarray(audio_data, dtype=np.float64)
+    # Initialize the filter state for the first chunk.
+    if zi is None:
+        zi = np.zeros((sos.shape[0], 2), dtype=np.float64)
+    # Filter the audio and retrieve the final filter state.
+    filtered_audio, zf = sosfilt(sos, audio_data, zi=zi)
+    return filtered_audio, zf
 
 
 def matched_filter(signal, template):

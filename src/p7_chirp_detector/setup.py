@@ -24,6 +24,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'chirp_detector = p7_chirp_detector.chirp_detector_node:main',
         ],
     },
 )
