@@ -4,15 +4,17 @@ from scipy.signal import welch
 from scipy.signal import butter, sosfilt, correlate
 import numpy as np
 import matplotlib.pyplot as plt
+import time
 
 plt.rcParams["agg.path.chunksize"] = 10000   # Set the chunk size for plotting to avoid performance issues with large datasets.
+template = np.load("src/p7_chirp_detector/templates/template.npy")
 
 # Convert the wav file to a numpy array using scipy.io.wavfile.read function.
 
 ping_start = 1.3095   # Start time of the ping in seconds
 ping_end = 1.3145     # End time of the ping in seconds
 pre = 0.005           # Pre-ping duration in seconds
-post = 0.040          # Post-ping duration in seconds
+post = 0.040          # Post-ping duration in secondsch  
 
 def read_wav_file(file_path):
     """
@@ -76,7 +78,7 @@ def plot_matched_filter_output(matched_output, sample_rate):
     plt.show()
 
 
-def plot_two_signals(signal1, signal2, sample_rate, title1="Signal 1", title2="Signal 2"):
+def plot_two_signals(signal1, signal2, sample_rate, title1="Signal 1", title2="Signal 2", threshold=None):
     """
     Function to plot two signals in the time domain.
     Args:
@@ -92,13 +94,16 @@ def plot_two_signals(signal1, signal2, sample_rate, title1="Signal 1", title2="S
     ax1.plot(time1, signal1)
     ax1.set_title(title1)
     ax1.set_xlabel("Time [s]")
-    ax1.set_ylabel("Envelope [dB]")
+    ax1.set_ylabel("Amplitude")
     ax1.grid()
     ax2.plot(time2, signal2)
     ax2.set_title(title2)
     ax2.set_xlabel("Time [s]")
     ax2.set_ylabel("Envelope [dB]")
     ax2.grid()
+    if threshold is not None:
+        ax2.axhline(y=threshold, color='r', linestyle='--', label=f'Threshold: {threshold:.2f} dB')
+        ax2.legend()
     plt.tight_layout()
     plt.show()
 
@@ -157,6 +162,26 @@ def band_pass_filter(audio_data, sample_rate, lowcut, highcut, order=4):
     return filtered_audio
 
 
+def design_bandpass(audio_data, sample_rate, low_hz, high_hz, order=4):
+    """
+    Function to apply a band-pass filter to the audio data.
+    Args:
+        audio_data (numpy array): The audio data.
+        sample_rate (int): The sample rate of the audio data.
+        lowcut (float): The low cut-off frequency in Hz.
+        highcut (float): The high cut-off frequency in Hz.
+        order (int): The order of the filter. Default is 4.
+    Returns:
+        numpy array: The filtered audio data.
+    """
+    audio_data = audio_data.astype(np.float64)
+    nyquist = 0.5 * sample_rate
+    low = low_hz / nyquist    # Normalize the low cut-off frequency
+    high = high_hz / nyquist
+    sos = butter(order, [low, high], btype='bandpass', output='sos')
+    return sos
+
+
 def matched_filter(signal, template):
     """
     Function to apply a matched filter to the signal using the template.
@@ -183,43 +208,87 @@ def envelope(signal):
     return np.abs(analytic_signal)
 
 
-def envelope_in_dB(signal):
+def envelope_in_dB(envelope_signal):
     """
-    Function to compute the envelope of a signal in dB using the Hilbert transform.
+    Function to compute the envelope of a signal in dB and normalized.
     Args:
-        signal (numpy array): The input signal.
+        signal (numpy array): The input envelope signal.
     Returns:
         numpy array: The envelope of the signal in dB.
     """
-    signal = signal.astype(np.float64)  # Ensure the signal is in float format
-    max_value = np.max(np.abs(signal))
-    normalized_signal = signal / max_value 
-    analytic_signal = scipy.signal.hilbert(normalized_signal)
-    envelope = np.abs(analytic_signal)
-    return 20 * np.log10(envelope + 1e-12)  # Adding a small value to avoid log(0)
+    return 20 * np.log10(envelope_signal / np.max(np.abs(envelope_signal + 1e-10)))  # Add a small value to avoid log(0)
 
 
+def compute_threshold(envelope, margin_db=25):
+    """Function for computing threshold from the envelope.
+
+    Args:
+        envelope (numpy array): The envelope of the matched filter output.
+    Returns:
+        thresholde ( float): The median of noise plus margin.
+    """
+    median = np.median(envelope)
+    return median * 10 ** (margin_db/20)  # 25 dB above the median
+
+
+def find_pings(envelope, sample_rate, threshold, template, margin_s=0.002, hold_time=0.5):
+    """
+    Function to find pings in the envelope of the matched filter output.
+    Args:
+        envelope (numpy array): The envelope of the matched filter output.
+        sample_rate (int): The sample rate of the audio data.
+        threshold (float): The threshold for detecting pings (amplitude).
+        template (numpy array): The template used for computing the searching window.
+        hold_time (float): The hold time in seconds to avoid multiple detections of the same ping. Default is 0.5 seconds.
+    Returns:
+        list: A list of peak indices.
+    """
+    search_samples = len(template) + int(sample_rate * margin_s)    # Length of template with margin.
+    hold_samples = int(hold_time * sample_rate)
+    peaks = []
+    i = 0
+    while i < len(envelope):
+        above_threshold = envelope[i:] > threshold
+        crossings = np.flatnonzero(above_threshold)
+        if len(crossings) == 0:
+            break
+        c = i + crossings[0]    # Always check the first crossing.
+        window = envelope[c:c+search_samples]
+        p = np.argmax(window) + c
+        peaks.append(p)
+        i = p + hold_samples
+    return peaks
+        
 
 
 if __name__ == "__main__":
-    file_path = "recordings/data/quiet_1s.wav"
+    print(f'Template length: {len(template)}, type of template: {template.dtype}')
 
-    sample_rate, audio_data = read_wav_file(file_path)
-    audio_segment = extract_audio_segment(audio_data, sample_rate, start_time=0, end_time=3)
-    filtered_audio = band_pass_filter(audio_data, sample_rate, lowcut=20000, highcut=70000, order=4)
-    template = extract_audio_segment(filtered_audio, sample_rate, ping_start, ping_end)
+    # file_paths = [
+    # "recordings/data/quiet_1s.wav",
+    # "recordings/data/quiet_off.wav"
+    # ]
+    # for file_path in file_paths:
+    #     sample_rate, audio_data = read_wav_file(file_path)
+    #     filtered_audio= band_pass_filter(audio_data, sample_rate, lowcut=20000, highcut=70000, order=4)
+    #     matched_output = matched_filter(filtered_audio, template)  # Cross-correlate the audio segment with the template to find matches.
+    #     plot_matched_filter_output(matched_output, sample_rate)
+    #     envelope_output = envelope(matched_output)
+    #     threshold_amplitude = compute_threshold(envelope_output)
+    #     print(find_pings(envelope_output, sample_rate, threshold_amplitude, template))
 
-    plot_time_and_spectrum(audio_data, sample_rate, seconds=3, npersegment=8192)
-    plot_time_and_spectrum(filtered_audio, sample_rate, seconds=3, npersegment=8192)
-    plot_time_and_spectrum(template, sample_rate, seconds=3, npersegment=512)
-    # np.save("src/p7_chirp_detector/templates/template.npy", template)
-    matched_output = matched_filter(audio_segment, template)
-    plot_matched_filter_output(matched_output, sample_rate)
-
-    envelop_output = envelope(matched_output)
-    envelop_output_db = envelope_in_dB(matched_output)
-    plot_two_signals(envelop_output, envelop_output_db, sample_rate, title1="Envelope of Matched Filter Output", title2="Envelope of Matched Filter Output [dB]")
-
+    sample_rate, audio_data = read_wav_file("recordings/data/quiet_1s.wav")
+    filtered_audio= band_pass_filter(audio_data, sample_rate, lowcut=20000, highcut=70000, order=4)
+    time_now = time.time()
+    segment = extract_audio_segment(filtered_audio, sample_rate, start_time=0, end_time=1)
+    matched_output = matched_filter(segment, template)
+    envelope_output = envelope(matched_output)
+    threshold_amplitude = compute_threshold(envelope_output)
+    print(find_pings(envelope_output, sample_rate, threshold_amplitude, template))
+    #plot_matched_filter_output(matched_output, sample_rate)
+    time_spent = time.time()-time_now
+    print(time_spent)
+          
 
 
 
