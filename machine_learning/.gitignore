@@ -1,0 +1,7 @@
+# Training runs: checkpoints, logs, plots, exports
+runs/
+# Generated or recorded data, if ECHO_DATA_DIR points inside this folder
+data/
+*.h5
+__pycache__/
+.pytest_cache/
