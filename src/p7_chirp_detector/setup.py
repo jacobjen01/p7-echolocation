@@ -10,6 +10,7 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        ('share/' + package_name + '/templates', ['templates/template.npy']),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -25,6 +26,7 @@ setup(
     entry_points={
         'console_scripts': [
             'chirp_detector = p7_chirp_detector.chirp_detector_node:main',
+            'fake_recorder = p7_chirp_detector.fake_recorder_node:main',
         ],
     },
 )

@@ -315,22 +315,6 @@ if __name__ == "__main__":
     time_spent = time.time()-time_now
     print(time_spent)
 
-    x = audio_data[:3 * sample_rate]          # first 3 s, raw
-
-    # A: all at once
-    sos = design_bandpass(sample_rate, low_hz=20000, high_hz=70000, order=4)
-    a, _ = apply_bandpass(sos, x)
-
-    # B: in blocks of 4096, carrying the memory
-    blocks_b = []
-    zi = None
-    for start in range(0, len(x), 4096):
-        block = x[start:start + 4096]
-        # filter this block, starting with zi, and keep the new memory as zi for the next block
-        # add the filtered block to blocks_b
-    b = np.concatenate(blocks_b)
-
-    # C: like B, but WITHOUT carrying the memory (start empty for every block)
           
 
 
