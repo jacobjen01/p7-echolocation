@@ -1,0 +1,12 @@
+# Required by every step
+torch
+numpy
+h5py
+-e ../echo_core  # the signal-processing front-end, in this repository
+
+# Optional, each needed by one step only. Uncomment or install by hand.
+# rosbags        # step 1, reading ROS 2 bags
+# matplotlib     # step 4, example plots
+# onnx           # step 5, writing and checking the ONNX file
+# onnxruntime    # step 5, checking the ONNX file gives the same output as PyTorch
+# pytest         # tests

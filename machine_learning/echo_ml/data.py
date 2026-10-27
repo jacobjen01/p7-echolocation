@@ -1,0 +1,99 @@
+#Targets, the processed file format and data loading (steps 2, 3, 4).
+#Processed file, N pings: image float16 [N, 64, 512], target_bin int16 [N, 64]
+#(0-511, or 512 = nothing), mask bool [N, 64]. Attrs: location, session, grid settings.
+import glob
+import os
+
+import h5py
+import numpy as np
+import torch
+
+import config
+
+#Grid settings stored in every processed file and the export JSON
+GRID_NAMES = [
+    "N_DIRECTIONS", "DIRECTION_MIN_DEG", "DIRECTION_STEP_DEG",
+    "N_RANGE_BINS", "RANGE_MIN_M", "RANGE_MAX_M",
+    "SAMPLE_RATE_HZ", "N_MICS", "PING_WINDOW_S", "NOTHING_CLASS",
+]
+DIRECTIONS_DEG = config.DIRECTION_MIN_DEG + config.DIRECTION_STEP_DEG * np.arange(config.N_DIRECTIONS)  #(64,) bin centres, + = left
+RANGES_M = config.RANGE_MIN_M + config.RANGE_BIN_M * (np.arange(config.N_RANGE_BINS) + 0.5)  #(512,) bin centres
+
+
+def make_targets(ranges_m, angles_rad):
+    #LiDAR returns [N, B] (m, rad, array frame, NaN = no return) -> target_bin int16 [N, 64], mask bool [N, 64].
+    #Target = nearest return inside each direction bin; none within RANGE_MAX_M = NOTHING_CLASS.
+    ranges_m = np.asarray(ranges_m, dtype=np.float64)
+    angles_deg = np.degrees(np.asarray(angles_rad, dtype=np.float64))
+    n_pings = ranges_m.shape[0]
+
+    lower_edge = config.DIRECTION_MIN_DEG - config.DIRECTION_STEP_DEG / 2  #bin = centre +- half a step
+    with np.errstate(invalid="ignore"):  #NaN angles are dropped below
+        direction = np.floor((angles_deg - lower_edge) / config.DIRECTION_STEP_DEG)
+    usable = np.isfinite(ranges_m) & (direction >= 0) & (direction < config.N_DIRECTIONS)
+
+    nearest = np.full((n_pings, config.N_DIRECTIONS), np.inf)  #inf = no return in this bin
+    ping = np.broadcast_to(np.arange(n_pings)[:, None], ranges_m.shape)
+    np.minimum.at(nearest, (ping[usable], direction[usable].astype(int)), ranges_m[usable])
+
+    in_range = (nearest >= config.RANGE_MIN_M) & (nearest < config.RANGE_MAX_M)
+    with np.errstate(invalid="ignore"):  #inf values are replaced below
+        bins = np.floor((nearest - config.RANGE_MIN_M) / config.RANGE_BIN_M)
+    target_bin = np.where(in_range, bins, config.NOTHING_CLASS).astype(np.int16)
+
+    in_sector = np.abs(DIRECTIONS_DEG) <= config.SECTOR_HALF_WIDTH_DEG  #(64,)
+    mask = in_sector[None, :] & ~(nearest < config.RANGE_MIN_M)  #closer than RANGE_MIN_M is hidden by the direct chirp
+    return target_bin, mask
+
+
+def write_processed(path, image, target_bin, mask, location, session):
+    #Write one processed file. Images as float16 to halve the size.
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with h5py.File(path, "w") as f:
+        f["image"] = np.asarray(image, dtype=np.float16)
+        f["target_bin"] = np.asarray(target_bin, dtype=np.int16)
+        f["mask"] = np.asarray(mask, dtype=bool)
+        f.attrs["location"] = location
+        f.attrs["session"] = session
+        for name in GRID_NAMES:
+            f.attrs[name] = getattr(config, name)
+
+
+class EchoDataset(torch.utils.data.Dataset):
+    #All processed pings from the given locations, in memory (about 64 kB per ping).
+    #A DataLoader groups the pings into batches. augment=True for training only.
+
+    def __init__(self, locations, augment=False):
+        images, targets, masks, names = [], [], [], []
+        for path in sorted(glob.glob(os.path.join(config.PROCESSED_DIR, "*.h5"))):
+            with h5py.File(path, "r") as f:
+                if f.attrs["location"] not in locations:
+                    continue
+                stale = [name for name in GRID_NAMES if f.attrs[name] != getattr(config, name)]
+                if stale:
+                    raise ValueError(f"{path} was made with a different {', '.join(stale)} than echo_core/config.py. "
+                                     "Run step 2 again or set another PROCESSED_VERSION.")
+                images.append(f["image"][:])
+                targets.append(f["target_bin"][:])
+                masks.append(f["mask"][:])
+                names += [f.attrs["location"]] * len(targets[-1])
+        if not images:
+            raise FileNotFoundError(f"No processed files for {locations} in {config.PROCESSED_DIR}. "
+                                    "Run 2_make_dataset.py first, and check the location names in config.py.")
+        self.images = np.concatenate(images)  #(N, 64, 512) float16
+        self.target_bin = np.concatenate(targets).astype(np.int64)  #(N, 64)
+        self.mask = np.concatenate(masks)  #(N, 64)
+        self.locations = np.array(names)  #(N,)
+        self.augment = augment
+
+    def __len__(self):
+        return len(self.images)
+
+    def __getitem__(self, i):
+        #-> image float32 [1, 64, 512] (1 = channel axis), target_bin int64 [64], mask bool [64]
+        image = torch.from_numpy(self.images[i].astype(np.float32))[None]
+        if self.augment:
+            #Image-level only. Raw-audio augmentation belongs in step 2.
+            image = image + config.AUGMENT_GAIN_STD * torch.randn(())  #gain change
+            image = image + config.AUGMENT_NOISE_STD * torch.randn_like(image)  #pixel noise
+        return image, torch.from_numpy(self.target_bin[i]), torch.from_numpy(self.mask[i])

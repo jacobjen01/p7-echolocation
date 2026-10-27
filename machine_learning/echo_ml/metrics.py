@@ -1,0 +1,60 @@
+#Scan metrics and a threshold baseline (steps 3, 4). Only masked-in directions count.
+#Baseline: first range bin above a threshold. If the network cannot beat it, it learned nothing useful.
+import numpy as np
+
+import config
+from echo_ml.data import RANGES_M
+
+
+def _percent(count, total):
+    return float(100.0 * count / total) if total else float("nan")  #NaN when there is nothing to score
+
+
+def scan_metrics(range_m, valid, target_bin, mask):
+    #Inputs [N, 64]: predicted range (m), valid, target bin, mask. Returns a dict:
+    #range_error_cm (mean abs error where both give a range), within_5cm_pct, within_10cm_pct,
+    #missed_obstacle_pct (obstacle < NEAR_OBSTACLE_M not seen or > MISS_TOO_FAR_M too far),
+    #false_alarm_pct (obstacle reported where there is nothing)
+    has_obstacle = mask & (target_bin != config.NOTHING_CLASS)
+    target_m = np.append(RANGES_M, np.inf)[target_bin]  #(N, 64), inf = nothing
+
+    both = has_obstacle & valid
+    error_m = np.abs(range_m[both] - target_m[both])
+
+    near = has_obstacle & (target_m < config.NEAR_OBSTACLE_M)
+    with np.errstate(invalid="ignore"):  #inf - inf outside `near`
+        missed = near & (~valid | (range_m - target_m > config.MISS_TOO_FAR_M))
+
+    target_nothing = mask & (target_bin == config.NOTHING_CLASS)
+    return {
+        "range_error_cm": float(100.0 * error_m.mean()) if error_m.size else float("nan"),
+        "within_5cm_pct": _percent((error_m <= 0.05).sum(), error_m.size),
+        "within_10cm_pct": _percent((error_m <= 0.10).sum(), error_m.size),
+        "missed_obstacle_pct": _percent(missed.sum(), near.sum()),
+        "false_alarm_pct": _percent((target_nothing & valid).sum(), target_nothing.sum()),
+    }
+
+
+def baseline_scan(images, threshold):
+    #images [N, 64, 512] -> range_m [N, 64] (inf if no bin above threshold), valid [N, 64]
+    above = images > threshold
+    first = above.argmax(axis=-1)  #argmax returns the first True
+    found = above.any(axis=-1)
+    return np.where(found, RANGES_M[first], np.inf), found
+
+
+def choose_baseline_threshold(images, target_bin, mask):
+    #Best threshold on the given (validation) data. Score: share of masked directions that are
+    #right, i.e. within 10 cm of an obstacle or "nothing" where there is nothing.
+    target_m = np.append(RANGES_M, np.inf)[target_bin]
+    target_nothing = target_bin == config.NOTHING_CLASS
+    sample = images[::10].astype(np.float32)  #every 10th ping is enough for the value spread
+    candidates = np.linspace(np.median(sample), sample.max(), 40)  #shortcut: coarse search, refine if the baseline gets close
+
+    def score(threshold):
+        range_m, valid = baseline_scan(images, threshold)
+        with np.errstate(invalid="ignore"):  #inf - inf where both say nothing
+            right = np.where(target_nothing, ~valid, valid & (np.abs(range_m - target_m) <= 0.10))
+        return right[mask].mean()
+
+    return float(max(candidates, key=score))
