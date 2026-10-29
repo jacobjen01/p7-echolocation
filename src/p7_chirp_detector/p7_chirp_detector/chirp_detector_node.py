@@ -40,6 +40,7 @@ class ChirpDetectorNode(Node):
         self.hold_samples = int(0.5 * self.sample_rate)
         self.sos = design_bandpass(self.sample_rate, 20000, 70000, order=4)
         self.buffer_blocks = 8
+        self.detect_every = 4
         self.worst_ms = 0.0
         self.mics = {}                    # mic_id -> MicState
         self.get_logger().info("Chirp detector started, listening on 'recordings'")
@@ -48,7 +49,7 @@ class ChirpDetectorNode(Node):
         """Handle one message: one block of samples from every mic."""
         start = time.perf_counter()
         self.msg_count += 1
-        for mic in msg.recordings:
+        for i, mic in enumerate(msg.recordings):
             state = self.mics.get(mic.mic_id)
             if state is None:
                 state = MicState(self.buffer_blocks)
@@ -58,6 +59,8 @@ class ChirpDetectorNode(Node):
             state.buffer.append(filtered)
             if len(state.buffer) < self.buffer_blocks:
                 continue                              # wait until this mic's buffer is full
+            if (self.msg_count + i) % self.detect_every != 0:
+                continue
             buf = np.concatenate(state.buffer)
             # Signal processing part.
             cross_correlation = matched_filter(buf, self.template)
