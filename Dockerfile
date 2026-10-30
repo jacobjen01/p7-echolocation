@@ -47,12 +47,12 @@ RUN pip3 install --no-cache-dir --break-system-packages \
     Jetson.GPIO
 
 #Realsense
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        ros-jazzy-realsense2-camera \
-        ros-jazzy-realsense2-camera-msgs \
-        ros-jazzy-realsense2-description \
-        usbutils \
-    && rm -rf /var/lib/apt/lists/*
+# RUN apt-get update && apt-get install -y --no-install-recommends \
+#         ros-jazzy-realsense2-camera \
+#         ros-jazzy-realsense2-camera-msgs \
+#         ros-jazzy-realsense2-description \
+#         usbutils \
+#     && rm -rf /var/lib/apt/lists/*
 
 ######### IMU Realsense stuff. Remove once proper imu is installed #########################
 
