@@ -39,25 +39,20 @@ RUN apt-get update && apt-get install -y \
     python3-numpy \
     && rm -rf /var/lib/apt/lists/*
 
-# RUN python3 -m venv /opt/metamoth-venv \
-#     && /opt/metamoth-venv/bin/pip install --no-cache-dir metamoth
-
-# ENV PATH="/opt/metamoth-venv/bin:$PATH"
-
-# RUN python3 -m venv /opt/p7-venv
-
-# RUN /opt/p7-venv/bin/pip install --no-cache-dir \
-#     sounddevice \
-#     metamoth \
-#     pyaudio
-
-# ENV PATH="/opt/p7-venv/bin:$PATH"
-
+#GPIO og audioting
 RUN pip3 install --no-cache-dir --break-system-packages \
     sounddevice \
     metamoth \
     pyaudio \
     Jetson.GPIO
+
+#Realsense
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ros-jazzy-realsense2-camera \
+        ros-jazzy-realsense2-camera-msgs \
+        ros-jazzy-realsense2-description \
+        usbutils \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
 RUN echo "source /home/p7-echolocation/install/setup.bash" >> ~/.bashrc
