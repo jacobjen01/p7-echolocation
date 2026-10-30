@@ -1,8 +1,9 @@
 """Signal proccesing script for detecting ultrasound chirp."""
 
 import scipy
-from scipy.signal import butter, sosfilt, correlate
+from scipy.signal import butter, sosfilt, correlate, hilbert
 import numpy as np
+from scipy.fft import next_fast_len
 
 
 def extract_audio_segment(audio_data, sample_rate, start_time, end_time):
@@ -80,13 +81,17 @@ def envelope(signal):
     Function to compute the envelope of a signal using the Hilbert transform.
     Hilbert transform shifts the  phase of the  signal by 90 degrees,
     creating an analytic signal from which the envelope can be derived using the magnitude.
+    next_fast_len is a function to padd zero to the best fft matching.
     Args:
         signal (numpy array): The input signal.
     Returns:
         numpy array: The envelope of the signal.
     """
-    analytic_signal = scipy.signal.hilbert(signal)
-    return np.abs(analytic_signal)
+    n = len(signal)
+    # Find an FFT-friendly length, padding the signal with zeros if needed.
+    N = next_fast_len(n)
+    analytic_signal = hilbert(signal, N=N)
+    return np.abs(analytic_signal[:n])
 
 
 def compute_threshold(envelope, margin_db=25):
