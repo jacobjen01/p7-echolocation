@@ -57,42 +57,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ######### IMU Realsense stuff. Remove once proper imu is installed #########################
 
 # RealSense with IMU support (RSUSB backend, no kernel modules needed)
-ARG LIBRS_VERSION=2.58.4
-ARG RS_ROS_VERSION=4.58.4
-ENV DEBIAN_FRONTEND=noninteractive
-SHELL ["/bin/bash", "-c"]
- 
-# Build tools + remove apt RealSense packages (they use the V4L2 backend, which can't see the IMU)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        git cmake build-essential pkg-config \
-        libssl-dev libusb-1.0-0-dev libudev-dev \
-        python3-colcon-common-extensions python3-rosdep && \
-    (apt-get remove -y "ros-${ROS_DISTRO}-librealsense2*" "ros-${ROS_DISTRO}-realsense2-*" || true) && \
-    rm -rf /var/lib/apt/lists/*
- 
-# librealsense with the RSUSB backend (talks to the IMU over libusb)
-RUN git clone --depth 1 --branch v${LIBRS_VERSION} \
-        https://github.com/IntelRealSense/librealsense.git /tmp/librealsense && \
-    cmake -S /tmp/librealsense -B /tmp/librealsense/build \
-        -DFORCE_RSUSB_BACKEND=ON \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DBUILD_EXAMPLES=OFF -DBUILD_GRAPHICAL_EXAMPLES=OFF \
-        -DBUILD_TOOLS=ON && \
-    cmake --build /tmp/librealsense/build -j"$(nproc)" && \
-    cmake --install /tmp/librealsense/build && \
-    ldconfig && \
-    rm -rf /tmp/librealsense
- 
-# realsense-ros built from source against the librealsense above
-WORKDIR /opt/rs_ws
-RUN git clone --depth 1 --branch ${RS_ROS_VERSION} \
-        https://github.com/IntelRealSense/realsense-ros.git src/realsense-ros && \
-    source /opt/ros/${ROS_DISTRO}/setup.bash && \
-    apt-get update && \
-    (rosdep init || true) && rosdep update && \
-    rosdep install -i --from-path src --rosdistro ${ROS_DISTRO} --skip-keys=librealsense2 -y && \
-    colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release && \
-    rm -rf build log /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y git cmake build-essential pkg-config \
+      libusb-1.0-0-dev libssl-dev libudev-dev; \
+    apt-get remove -y "ros-${ROS_DISTRO}-*realsense2*" || true
+
+RUN git clone --depth 1 -b v2.58.4 https://github.com/IntelRealSense/librealsense /tmp/lrs \
+ && cmake -S /tmp/lrs -B /tmp/lrs/build -DFORCE_RSUSB_BACKEND=ON -DCMAKE_BUILD_TYPE=Release \
+      -DBUILD_EXAMPLES=OFF -DBUILD_GRAPHICAL_EXAMPLES=OFF \
+ && cmake --build /tmp/lrs/build -j$(nproc) && cmake --install /tmp/lrs/build \
+ && ldconfig && rm -rf /tmp/lrs
+
+RUN git clone --depth 1 -b 4.58.4 https://github.com/IntelRealSense/realsense-ros /opt/rs_ws/src/realsense-ros \
+ && cd /opt/rs_ws && . /opt/ros/$ROS_DISTRO/setup.sh \
+ && rosdep update && rosdep install -iy --from-path src --skip-keys=librealsense2 \
+ && colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release
 
 
  ##############################################################################################
@@ -100,6 +78,7 @@ RUN git clone --depth 1 --branch ${RS_ROS_VERSION} \
 RUN echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
 RUN echo "source /home/p7-echolocation/install/setup.bash" >> ~/.bashrc
 RUN echo "cd /home/p7-echolocation" >> ~/.bashrc
+RUN echo "source /opt/rs_ws/install/setup.bash" >> ~/.bashrc
 
 ENV ROS_DOMAIN_ID=69
 WORKDIR /home/p7-echolocation
