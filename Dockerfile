@@ -54,6 +54,26 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         usbutils \
     && rm -rf /var/lib/apt/lists/*
 
+######### IMU Realsense stuff. Remove once proper imu is installed #########################
+
+# RealSense with IMU support (RSUSB backend, no kernel modules needed)
+RUN apt-get update && apt-get install -y git cmake build-essential pkg-config \
+      libusb-1.0-0-dev libssl-dev libudev-dev; \
+    apt-get remove -y "ros-${ROS_DISTRO}-*realsense2*" || true
+
+RUN git clone --depth 1 -b v2.58.4 https://github.com/IntelRealSense/librealsense /tmp/lrs \
+ && cmake -S /tmp/lrs -B /tmp/lrs/build -DFORCE_RSUSB_BACKEND=ON -DCMAKE_BUILD_TYPE=Release \
+      -DBUILD_EXAMPLES=OFF -DBUILD_GRAPHICAL_EXAMPLES=OFF \
+ && cmake --build /tmp/lrs/build -j$(nproc) && cmake --install /tmp/lrs/build \
+ && ldconfig && rm -rf /tmp/lrs
+
+RUN git clone --depth 1 -b 4.58.4 https://github.com/IntelRealSense/realsense-ros /opt/rs_ws/src/realsense-ros \
+ && cd /opt/rs_ws && . /opt/ros/$ROS_DISTRO/setup.sh \
+ && rosdep update && rosdep install -iy --from-path src --skip-keys=librealsense2 \
+ && colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release
+
+ ##############################################################################################
+
 RUN echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
 RUN echo "source /home/p7-echolocation/install/setup.bash" >> ~/.bashrc
 RUN echo "cd /home/p7-echolocation" >> ~/.bashrc
