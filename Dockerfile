@@ -73,7 +73,16 @@ RUN git clone --depth 1 -b 4.58.4 https://github.com/IntelRealSense/realsense-ro
  && colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release
 
 
- ##############################################################################################
+##############################################################################################
+
+# Spot communication
+RUN python3 -m pip install --no-cache-dir --upgrade --break-system-packages \
+    bosdyn-client \
+    bosdyn-mission \
+    bosdyn-choreography-client \
+    bosdyn-orbit
+
+
 
 RUN echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
 RUN echo "source /home/p7-echolocation/install/setup.bash" >> ~/.bashrc
