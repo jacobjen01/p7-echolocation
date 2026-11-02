@@ -22,6 +22,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/GetRecording.srv"
   "msg/MicRecording.msg"
   "msg/MicRecordings.msg"
+  "msg/PingDetection.msg"
   DEPENDENCIES std_msgs
 )
 
