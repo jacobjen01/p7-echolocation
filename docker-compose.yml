@@ -9,6 +9,7 @@ services:
     environment:
       - DISPLAY=${DISPLAY}
       - ROS_DOMAIN_ID=69
+      - QT_X11_NO_MITSHM=1
       # zenoh dds setup
       #- QT_QPA_PLATFORM=xcb
       #- XAUTHORITY=${XAUTHORITY:-/root/.Xauthority}
@@ -17,7 +18,7 @@ services:
       
     volumes:
       - /dev/dri/:/dev/dri
-      - /tmp/.X11-unix:/tmp/.X11-unix
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
       - ../p7-echolocation:/home/p7-echolocation
       # bind mount (not "devices") so hotplugged USB mics appear in /dev/snd
       - /dev:/dev

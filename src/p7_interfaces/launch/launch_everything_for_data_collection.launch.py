@@ -1,0 +1,45 @@
+# launch/launch_everything_for_data_collection.launch.py
+import os
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+
+def generate_launch_description():
+    # <ws>/install/p7_interfaces/share/p7_interfaces -> <ws>
+    share_dir = get_package_share_directory('p7_interfaces')
+    workspace = os.path.abspath(os.path.join(share_dir, '..', '..', '..', '..'))
+    launch_dir = os.path.join(share_dir, 'launch')
+
+    # Both child launch files use a 'config' argument, so each include is
+    # scoped and given its own config explicitly.
+    def include(launch_file, config_arg):
+        return GroupAction(scoped=True, actions=[
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(os.path.join(launch_dir, launch_file)),
+                launch_arguments={'config': LaunchConfiguration(config_arg)}.items()),
+        ])
+
+    return LaunchDescription([
+        DeclareLaunchArgument('mics_config',
+                              default_value=os.path.join(workspace, 'config', 'mics.yaml'),
+                              description='Path to mics yaml file'),
+        DeclareLaunchArgument('lidar_config',
+                              default_value=os.path.join(workspace, 'config', 'lidar.yaml'),
+                              description='Path to lidar yaml file'),
+        include('launch_mics.launch.py', 'mics_config'),
+        include('launch_lidar.launch.py', 'lidar_config'),
+        # RealSense camera with IMU enabled; unite_imu_method 2 = linear
+        # interpolation, publishing combined gyro+accel on /camera/camera/imu
+        GroupAction(scoped=True, actions=[
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(os.path.join(
+                    get_package_share_directory('realsense2_camera'), 'launch', 'rs_launch.py')),
+                launch_arguments={
+                    'enable_gyro': 'true',
+                    'enable_accel': 'true',
+                    'unite_imu_method': '2',
+                }.items()),
+        ]),
+    ])
