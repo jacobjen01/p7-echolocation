@@ -82,6 +82,12 @@ RUN python3 -m pip install --no-cache-dir --upgrade --break-system-packages \
     bosdyn-choreography-client \
     bosdyn-orbit
 
+# Temp sensor & stuff
+RUN apt-get update && apt-get install -y \
+    i2c-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip3 install --no-cache-dir --break-system-packages smbus2
 
 
 RUN echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc

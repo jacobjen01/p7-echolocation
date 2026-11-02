@@ -32,7 +32,8 @@ class walkForward(Node):
         lease = lease_client.take()
         with bosdyn.client.lease.LeaseKeepAlive(lease_client):
             # 5. Power on motors
-            bosdyn.client.power.power_on(robot)
+            robot.power_on(timeout_sec=20)
+            assert robot.is_powered_on(), "Robot power on failed."
 
             # 6. Stand up command
             stand_cmd = RobotCommandBuilder.synchro_stand_command()
@@ -58,6 +59,9 @@ class walkForward(Node):
             self.get_logger().info("Sitting down")
             time.sleep(3)
 
+            robot.power_off(cut_immediately=False, timeout_sec=20)
+            assert not robot.is_powered_on(), "Robot power off failed."
+
 
 
     # def control_loop(self):
@@ -71,7 +75,7 @@ def main(args=None):
     rclpy.init(args=args)
     node = walkForward()
     try:
-        rclpy.spin(node)
+        rclpy.spin_once(node)
     except KeyboardInterrupt:
         pass
     finally:
