@@ -43,14 +43,14 @@ class walkForward(Node):
             time.sleep(3)  # Wait for stand-up to complete
 
             # 7. Walk forward example (vx, vy, vyaw)
-            walk_cmd = RobotCommandBuilder.synchro_velocity_command(
-                v_x=0.5, v_y=0.0, v_rot=0.0
-            )
-            command_client.robot_command(walk_cmd)
+            # walk_cmd = RobotCommandBuilder.synchro_velocity_command(
+            #     v_x=0.5, v_y=0.0, v_rot=0.0
+            # )
+            # command_client.robot_command(walk_cmd)
 
             self.get_logger().info("Walking")
 
-            time.sleep(2)
+            # time.sleep(2)
 
             # 8. Sit down / stop
             sit_cmd = RobotCommandBuilder.synchro_sit_command()
