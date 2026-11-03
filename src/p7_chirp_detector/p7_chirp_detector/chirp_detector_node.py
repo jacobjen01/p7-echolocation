@@ -44,7 +44,7 @@ class ChirpDetectorNode(Node):
         self.hold_samples = int(0.5 * self.sample_rate)
         self.sos = design_bandpass(self.sample_rate, 20000, 70000, order=4)
         self.buffer_blocks = 8
-        self.detect_every = 4
+        self.detect_every = 6
         self.worst_ms = 0.0
         self.mics = {}                    # mic_id -> MicState
         self.get_logger().info("Chirp detector started, listening on 'recordings'")
