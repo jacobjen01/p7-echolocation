@@ -109,9 +109,9 @@ class ChirpDetectorNode(Node):
                 self.ping_pub.publish(detection)
         elapsed_ms = (time.perf_counter() - start) * 1000
         self.worst_ms = max(self.worst_ms, elapsed_ms)
-        # if self.msg_count % self.log_every != 0:
-        #     return
-        # self.get_logger().info(f"Computational time: {self.worst_ms:.2f}")
+        if self.msg_count % self.log_every != 0:
+            return
+        self.get_logger().info(f"Computational time: {self.worst_ms:.2f}")
         self.worst_ms = 0.0
 
 
