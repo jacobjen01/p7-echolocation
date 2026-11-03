@@ -25,6 +25,8 @@ RUN apt-get update && apt-get install -y \
     python3-colcon-common-extensions \
     ros-jazzy-diagnostic-updater \
     ros-jazzy-rviz2 \
+    ros-jazzy-xacro \
+    ros-jazzy-robot-state-publisher \
     nano \
     vim \
     ros-jazzy-rqt* \

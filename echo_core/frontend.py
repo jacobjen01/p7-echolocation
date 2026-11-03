@@ -44,9 +44,8 @@ def echo_delays(temperature_c):
     return np.round(delay_s * config.SAMPLE_RATE_HZ).astype(int)
 
 
-def ping_to_image(audio, mic_offsets, temperature_c):
+def ping_to_image(audio, temperature_c):
     #audio int16 [7, n], each starting less than DIRECT_SEARCH_S before the direct chirp.
-    #mic_offsets: unused, the direct chirp syncs better. Kept so EchoPing stays unchanged, drop when it is final.
     #-> float32 [64, 512], log echo strength, 0 = image median (about the noise), so gain only shifts values.
     x = audio.astype(np.float64)
     x -= x.mean(axis=1, keepdims=True)  #remove DC offset

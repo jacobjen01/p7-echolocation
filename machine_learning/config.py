@@ -52,18 +52,13 @@ NEAR_OBSTACLE_M = 1.0  #obstacles closer than this must not be missed, m
 MISS_TOO_FAR_M = 0.2  #a prediction this much too far counts as a miss, m
 
 #ROS bag (step 1)
-PING_TOPIC = "/echo/ping"  #EchoPing, one per chirp
+AUDIO_TOPIC = "/recordings"  #p7_interfaces/MicRecordings, continuous stream, one block per mic
+MIC_IDS = [f"mic{k}" for k in range(N_MICS)]  #order in the message = order in echo_core MIC_POSITIONS_M
+TEMPERATURE_TOPIC = "/temperature"  #sensor_msgs/Temperature
 SCAN_TOPIC = "/scan"  #sensor_msgs/LaserScan
 ODOM_TOPIC = "/odom"  #nav_msgs/Odometry
 TF_STATIC_TOPIC = "/tf_static"  #fixed transforms between frames
 ARRAY_FRAME = "mic_array"  #targets are expressed in this frame
 LIDAR_FRAME = "laser"
-#EchoPing definition, not final. Must match the recording node's .msg file.
-ECHO_PING_MSG_DEFINITION = (
-    "std_msgs/Header header  # stamp = time the chirp was emitted\n"
-    "uint32 sample_rate\n"
-    "uint8 n_channels\n"
-    "uint32 n_samples\n"
-    "float32[] mic_offsets  # seconds, one per microphone\n"
-    "int16[] data  # n_channels * n_samples, channel by channel\n"
-)
+CHIRP_DETECT_DB = 25.0  #chirp = matched-filter peak this far above the median, dB (direct chirp is 40-50 dB)
+PRE_CHIRP_S = 0.002  #ping window starts this long before the direct chirp, s

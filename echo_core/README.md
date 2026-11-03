@@ -4,7 +4,7 @@ The fixed signal-processing front-end. It turns one ping (7 microphone recording
 
 ```python
 from echo_core.frontend import ping_to_image
-image = ping_to_image(audio, mic_offsets, temperature_c)  # int16 [7, n] -> float32 [64, 512]
+image = ping_to_image(audio, temperature_c)  # int16 [7, n] -> float32 [64, 512]
 ```
 
 How it works is described at the top of `frontend.py`. All settings, including the microphone positions, are in `config.py`.

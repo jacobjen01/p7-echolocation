@@ -26,7 +26,7 @@ def main():
             n_pings = len(f["t_chirp"])
             image = np.empty((n_pings, config.N_DIRECTIONS, config.N_RANGE_BINS), dtype=np.float16)
             for i in range(n_pings):  #one ping at a time, a whole session's audio never sits in memory
-                image[i] = ping_to_image(f["audio"][i], f["mic_offsets"][i], temperature_c)
+                image[i] = ping_to_image(f["audio"][i], temperature_c)
             target_bin, mask = data.make_targets(f["lidar_ranges"][:], f["lidar_angles"][:])
             location, session = f.attrs["location"], f.attrs["session"]
         #shortcut: no raw-audio augmentation (drop a mic, add recorded noise, speed-of-sound jitter).
