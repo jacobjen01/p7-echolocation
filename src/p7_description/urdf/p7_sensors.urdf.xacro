@@ -1,0 +1,209 @@
+<?xml version="1.0"?>
+<!--
+  P7 echolocation payload on Spot: com box, sensor disc, 7 AudioMoths, Series 7000 speaker,
+  2D LiDAR and RealSense D435i. Only fixed joints, so robot_state_publisher sends all of it
+  once on /tf_static.
+
+  Conventions (REP 103): x forward, y left, z up, metres, radians.
+  All numbers come from the CAD (Com_box.step, 1x_disc_240mm.stl, speaker clamp pack) unless
+  marked MEASURE.
+
+  Tree
+    body (Spot)
+    └ com_box                    CAD origin of Com_box.step
+      ├ camera_link              RealSense; the RealSense node adds the optical and IMU frames
+      └ sensor_disc              disc centre, underside of the disc plate
+        ├ mic_array              echo_core/ML frame: on the speaker axis, x forward
+        ├ speaker                transducer face, x = sound direction
+        ├ mic0 ... mic6          AudioMoth mic holes, x radially outwards
+        └ laser                  2D LiDAR (frame_id in config/lidar.yaml)
+-->
+<robot name="p7_sensors" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ===================== arguments ===================== -->
+  <!-- Spot's body frame. "body" with spot_ros2 and no spot_name, "spot/body" with spot_name:=spot -->
+  <xacro:arg name="parent" default="body"/>
+  <!-- cone = speaker face up under the 45 deg cone (360 deg sound). forward = vertical holder -->
+  <xacro:arg name="speaker_mode" default="forward"/>
+  <!-- MEASURE: distance from Spot's frontmost rail bolt to the box's front pair of feet bolts.
+       Positive = feet bolts are in front of that rail bolt. -->
+  <xacro:arg name="box_offset_x" default="0.0"/>
+  <!-- MEASURE: height of the 2D LiDAR scan plane above the disc top (middle of the window). -->
+  <xacro:arg name="laser_height" default="0.0275"/>
+  <!-- pi = the LiDAR's marked front faces the robot's front (sllidar_ros2 publishes 0 deg
+       towards the LiDAR's back). Check in RViz, see README. -->
+  <xacro:arg name="laser_yaw" default="3.141592653589793"/>
+  <xacro:arg name="use_mesh" default="true"/>
+
+  <xacro:property name="parent" value="$(arg parent)"/>
+  <xacro:property name="speaker_mode" value="$(arg speaker_mode)"/>
+  <xacro:property name="use_mesh" value="$(arg use_mesh)"/>
+  <xacro:property name="mm" value="0.001"/>
+
+  <!-- ===================== Spot (spot_description / BD payload docs) ===================== -->
+  <!-- Frontmost rail bolt = BD payload reference point, on the rail top surface.
+       spot_description puts front_rail at body (0.223, 0, 0.0805). -->
+  <xacro:property name="rail_x" value="0.223"/>
+  <xacro:property name="rail_top_z" value="0.0805"/>
+
+  <!-- ===================== com box (Com_box.step, mm) ===================== -->
+  <!-- CAD axes: +Y = robot forward, +X = robot right, Z up, Z=0 = box underside.
+       Feet bottoms at Z=-40 sit on the rails. Feet bolts at X=+-80 (rails 160 mm apart),
+       front pair at Y=85, rear pair at Y=-35. -->
+  <xacro:property name="box_feet_z" value="${-40*mm}"/>
+  <xacro:property name="box_front_bolt_y" value="${85*mm}"/>
+  <!-- disc boss: 100 mm round boss, centre (0, 120), top Z=150 -->
+  <xacro:property name="boss_y" value="${120*mm}"/>
+  <xacro:property name="boss_top_z" value="${150*mm}"/>
+  <!-- RealSense: back plate on the front face Y=170, M3 pair 45 mm apart at X=+-22.5, Z=70 -->
+  <xacro:property name="box_front_y" value="${170*mm}"/>
+  <xacro:property name="cam_hole_z" value="${70*mm}"/>
+
+  <!-- ===================== sensor disc (disc STL, mm; frame = old build.py frame) ===================== -->
+  <!-- In the disc STL the 10 mm skirt is Z 0-10, so the plate underside is STL Z=10 -->
+  <xacro:property name="disc_mesh_z" value="${-10*mm}"/>
+  <xacro:property name="disc_top" value="${10*mm}"/>
+  <xacro:property name="plate_top" value="${60*mm}"/>
+  <!-- AudioMoth boards: centre r=94.5, 40 mm radial x 35 mm tangential, underside Z=16 -->
+  <xacro:property name="board_r" value="${94.5*mm}"/>
+  <xacro:property name="board_underside" value="${16*mm}"/>
+  <!-- Mic hole: 8 mm in from the outer edge, 34 mm down from the top edge, measured on the
+       mic side (underside) with the ports on the left (ports face the disc centre).
+       Seen from above that view is mirrored, so: radial = 20 - 8 = +12 mm,
+       tangential = 34 - 17.5 = +16.5 mm (anticlockwise seen from above). -->
+  <xacro:property name="mic_u" value="${12*mm}"/>
+  <xacro:property name="mic_t" value="${16.5*mm}"/>
+  <!-- Speaker clamp: cup floor on the plate, speaker back on pads 13 mm up, speaker ~10 mm thick -->
+  <xacro:property name="speaker_face_z" value="${(60 + 13 + 10)*mm}"/>
+  <!-- Vertical holder: speaker centre 24 mm above the plate, face at x = -27 + 23 = -4 mm -->
+  <xacro:property name="fwd_face_x" value="${-4*mm}"/>
+  <xacro:property name="fwd_face_z" value="${(60 + 24)*mm}"/>
+
+  <!-- ===================== RealSense D435i (realsense2_description) ===================== -->
+  <!-- camera_link (left IR imager / depth origin) from the centre of the back face:
+       20.75 mm forward, 17.5 mm left, same height -->
+  <xacro:property name="cam_fwd" value="${20.75*mm}"/>
+  <xacro:property name="cam_left" value="${17.5*mm}"/>
+
+  <!-- ===================== materials ===================== -->
+  <material name="box_grey"><color rgba="0.55 0.57 0.6 1"/></material>
+  <material name="disc_white"><color rgba="0.92 0.92 0.9 1"/></material>
+  <material name="clamp_blue"><color rgba="0.2 0.4 0.8 1"/></material>
+  <material name="mic_red"><color rgba="0.9 0.15 0.1 1"/></material>
+
+  <!-- ===================== links and joints ===================== -->
+  <link name="${parent}"/>
+
+  <link name="com_box">
+    <xacro:if value="${use_mesh}">
+      <visual>
+        <geometry><mesh filename="package://p7_description/meshes/com_box.stl" scale="${mm} ${mm} ${mm}"/></geometry>
+        <material name="box_grey"/>
+      </visual>
+    </xacro:if>
+  </link>
+  <joint name="com_box_joint" type="fixed">
+    <parent link="${parent}"/>
+    <child link="com_box"/>
+    <!-- box +Y -> body +X, so yaw -90 deg -->
+    <origin xyz="${rail_x + $(arg box_offset_x) - box_front_bolt_y} 0 ${rail_top_z - box_feet_z}" rpy="0 0 ${-pi/2}"/>
+  </joint>
+
+  <link name="camera_link"/>
+  <joint name="camera_joint" type="fixed">
+    <parent link="com_box"/>
+    <child link="camera_link"/>
+    <!-- camera forward = box +Y (yaw +90 deg), camera left = box -X -->
+    <origin xyz="${-cam_left} ${box_front_y + cam_fwd} ${cam_hole_z}" rpy="0 0 ${pi/2}"/>
+  </joint>
+
+  <link name="sensor_disc">
+    <xacro:if value="${use_mesh}">
+      <visual>
+        <origin xyz="0 0 ${disc_mesh_z}"/>
+        <geometry><mesh filename="package://p7_description/meshes/sensor_disc.stl" scale="${mm} ${mm} ${mm}"/></geometry>
+        <material name="disc_white"/>
+      </visual>
+      <xacro:if value="${speaker_mode == 'cone'}">
+        <visual>
+          <origin xyz="0 0 ${plate_top}"/>
+          <geometry><mesh filename="package://p7_description/meshes/clamp_cup.stl" scale="${mm} ${mm} ${mm}"/></geometry>
+          <material name="clamp_blue"/>
+        </visual>
+        <visual>
+          <geometry><mesh filename="package://p7_description/meshes/clamp_lid.stl" scale="${mm} ${mm} ${mm}"/></geometry>
+          <material name="clamp_blue"/>
+        </visual>
+      </xacro:if>
+    </xacro:if>
+  </link>
+  <joint name="sensor_disc_joint" type="fixed">
+    <parent link="com_box"/>
+    <child link="sensor_disc"/>
+    <!-- disc +X = box +Y (robot forward), plate underside on the boss top -->
+    <origin xyz="0 ${boss_y} ${boss_top_z}" rpy="0 0 ${pi/2}"/>
+  </joint>
+
+  <!-- mic_array: frame of echo_core and the ML targets. On the speaker axis, at the face height. -->
+  <link name="mic_array"/>
+  <joint name="mic_array_joint" type="fixed">
+    <parent link="sensor_disc"/>
+    <child link="mic_array"/>
+    <xacro:if value="${speaker_mode == 'cone'}">
+      <origin xyz="0 0 ${speaker_face_z}" rpy="0 0 0"/>
+    </xacro:if>
+    <xacro:unless value="${speaker_mode == 'cone'}">
+      <origin xyz="${fwd_face_x} 0 ${fwd_face_z}" rpy="0 0 0"/>
+    </xacro:unless>
+  </joint>
+
+  <!-- speaker: x = the way the sound leaves the face -->
+  <link name="speaker"/>
+  <joint name="speaker_joint" type="fixed">
+    <parent link="sensor_disc"/>
+    <child link="speaker"/>
+    <xacro:if value="${speaker_mode == 'cone'}">
+      <origin xyz="0 0 ${speaker_face_z}" rpy="0 ${-pi/2} 0"/>
+    </xacro:if>
+    <xacro:unless value="${speaker_mode == 'cone'}">
+      <origin xyz="${fwd_face_x} 0 ${fwd_face_z}" rpy="0 0 0"/>
+    </xacro:unless>
+  </joint>
+
+  <!-- one AudioMoth mic: board at angle a (deg, + = left of front) -->
+  <xacro:macro name="audiomoth" params="name a">
+    <xacro:property name="ar" value="${radians(a)}"/>
+    <link name="${name}">
+      <visual>
+        <geometry><sphere radius="0.003"/></geometry>
+        <material name="mic_red"/>
+      </visual>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="sensor_disc"/>
+      <child link="${name}"/>
+      <origin xyz="${(board_r + mic_u)*cos(ar) - mic_t*sin(ar)} ${(board_r + mic_u)*sin(ar) + mic_t*cos(ar)} ${board_underside}" rpy="0 0 ${ar}"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- mic6 at the front, then clockwise seen from above: 0, 1, 2, 3, 4, 5 -->
+  <xacro:property name="step" value="${360.0/7}"/>
+  <xacro:audiomoth name="mic6" a="0"/>
+  <xacro:audiomoth name="mic0" a="${-1*step}"/>
+  <xacro:audiomoth name="mic1" a="${-2*step}"/>
+  <xacro:audiomoth name="mic2" a="${-3*step}"/>
+  <xacro:audiomoth name="mic3" a="${3*step}"/>
+  <xacro:audiomoth name="mic4" a="${2*step}"/>
+  <xacro:audiomoth name="mic5" a="${1*step}"/>
+
+  <!-- 2D LiDAR on the four M3 holes (43 mm square) in the disc centre, under the speaker plate -->
+  <link name="laser"/>
+  <joint name="laser_joint" type="fixed">
+    <parent link="sensor_disc"/>
+    <child link="laser"/>
+    <origin xyz="0 0 ${disc_top + $(arg laser_height)}" rpy="0 0 $(arg laser_yaw)"/>
+  </joint>
+
+  <!-- 3D LiDAR: not placed yet. Copy the laser joint with its own position when it is mounted. -->
+
+</robot>
