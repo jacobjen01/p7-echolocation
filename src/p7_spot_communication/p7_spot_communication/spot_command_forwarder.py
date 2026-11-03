@@ -3,7 +3,7 @@ import time
 import rclpy
 from rclpy.node import Node
 import bosdyn.client
-import bosdyn.client.self.lease
+import bosdyn.client.lease
 import bosdyn.client.power
 from bosdyn.client.robot_command import (
     RobotCommandBuilder,

@@ -5,6 +5,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
 
 def generate_launch_description():
     # <ws>/install/p7_interfaces/share/p7_interfaces -> <ws>
@@ -42,4 +43,11 @@ def generate_launch_description():
                     'unite_imu_method': '2',
                 }.items()),
         ]),
+
+        Node(
+            package='p7_recorder',
+            executable='temp_sensor',
+            name='temp_sensor',
+            output='screen',
+        ),
     ])
