@@ -10,8 +10,6 @@ from ament_index_python.packages import get_package_share_directory
 import time
 from rclpy.time import Time
 from p7_interfaces.msg import MicRecordings, PingDetection
-
-from p7_interfaces.msg import MicRecordings
 from p7_chirp_detector.detector import apply_bandpass, design_bandpass, envelope, find_pings, matched_filter, compute_threshold
 
 
