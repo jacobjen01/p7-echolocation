@@ -8,7 +8,7 @@ import sys
 
 import h5py
 import numpy as np
-from echo_core.frontend import ping_to_image
+from echo_core.frontend import ping_to_image, ping_to_mic_channels
 
 import config
 from echo_ml import data
@@ -24,13 +24,13 @@ def main():
             if np.isnan(temperature_c):
                 temperature_c = config.ASSUMED_TEMPERATURE_C
             n_pings = len(f["t_chirp"])
-            image = np.empty((n_pings, config.N_DIRECTIONS, config.N_RANGE_BINS), dtype=np.float16)
+            if config.INPUT_MODE == "per_mic":
+                shape, to_input = (n_pings, config.N_MICS, config.N_DIRECTIONS, config.N_RANGE_BINS), ping_to_mic_channels
+            else:
+                shape, to_input = (n_pings, config.N_DIRECTIONS, config.N_RANGE_BINS), ping_to_image
+            image = np.empty(shape, dtype=np.float16)
             for i in range(n_pings):  #one ping at a time, a whole session's audio never sits in memory
-<<<<<<< HEAD
-                image[i] = ping_to_image(f["audio"][i], f["mic_offsets"][i], temperature_c)
-=======
-                image[i] = ping_to_image(f["audio"][i], temperature_c)
->>>>>>> 854fe103c699c3f48e062fe77b3dbf07ab76bab3
+                image[i] = to_input(f["audio"][i], temperature_c)
             target_bin, mask = data.make_targets(f["lidar_ranges"][:], f["lidar_angles"][:])
             location, session = f.attrs["location"], f.attrs["session"]
         #shortcut: no raw-audio augmentation (drop a mic, add recorded noise, speed-of-sound jitter).

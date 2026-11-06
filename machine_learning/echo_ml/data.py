@@ -46,6 +46,13 @@ def make_targets(ranges_m, angles_rad):
     return target_bin, mask
 
 
+def beamformed_view(images):
+    #[N, 64, 512] or per_mic [N, 7, 64, 512] -> float32 [N, 64, 512]. Per-mic: mean over mics, an
+    #envelope delay-and-sum image, for the baseline and the plots in step 4.
+    images = np.asarray(images)
+    return images.mean(axis=1, dtype=np.float32) if images.ndim == 4 else images.astype(np.float32)
+
+
 def write_processed(path, image, target_bin, mask, location, session):
     #Write one processed file. Images as float16 to halve the size.
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -80,7 +87,7 @@ class EchoDataset(torch.utils.data.Dataset):
         if not images:
             raise FileNotFoundError(f"No processed files for {locations} in {config.PROCESSED_DIR}. "
                                     "Run 2_make_dataset.py first, and check the location names in config.py.")
-        self.images = np.concatenate(images)  #(N, 64, 512) float16
+        self.images = np.concatenate(images)  #(N, 64, 512) or per_mic (N, 7, 64, 512), float16
         self.target_bin = np.concatenate(targets).astype(np.int64)  #(N, 64)
         self.mask = np.concatenate(masks)  #(N, 64)
         self.locations = np.array(names)  #(N,)
@@ -90,10 +97,12 @@ class EchoDataset(torch.utils.data.Dataset):
         return len(self.images)
 
     def __getitem__(self, i):
-        #-> image float32 [1, 64, 512] (1 = channel axis), target_bin int64 [64], mask bool [64]
-        image = torch.from_numpy(self.images[i].astype(np.float32))[None]
+        #-> image float32 [C, 64, 512] (C = N_INPUT_CHANNELS), target_bin int64 [64], mask bool [64]
+        image = torch.from_numpy(self.images[i].astype(np.float32))
+        if image.ndim == 2:
+            image = image[None]  #beamformed: add the channel axis
         if self.augment:
             #Image-level only. Raw-audio augmentation belongs in step 2.
-            image = image + config.AUGMENT_GAIN_STD * torch.randn(())  #gain change
+            image = image + config.AUGMENT_GAIN_STD * torch.randn(image.shape[0], 1, 1)  #gain change, per mic
             image = image + config.AUGMENT_NOISE_STD * torch.randn_like(image)  #pixel noise
         return image, torch.from_numpy(self.target_bin[i]), torch.from_numpy(self.mask[i])

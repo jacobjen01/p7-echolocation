@@ -4,3 +4,6 @@ build/
 .vscode/
 rosbags/
 lidar_data/
+machine_learning/echo_ml/y
+
+data_from_inno/

@@ -1,4 +1,4 @@
-#Step 5: best.pt -> <run>/export/echo_unet.onnx (input "image" [1, 1, 64, 512], output "logits"
+#Step 5: best.pt -> <run>/export/echo_unet.onnx (input "image" [1, C, 64, 512], C = N_INPUT_CHANNELS, output "logits"
 #[1, 64, 513]) and echo_unet.json (grid settings + SIGMA_REJECT_M) for the ROS node.
 #ONNX = standard network file format; the robot runs it with onnxruntime, without PyTorch.
 #The node must refuse to run if the JSON grid differs from its echo_core, and turns logits into
@@ -30,7 +30,7 @@ def main():
     export_dir = os.path.join(run_dir, "export")
     os.makedirs(export_dir, exist_ok=True)
     onnx_path = os.path.join(export_dir, "echo_unet.onnx")
-    example = torch.randn(1, 1, config.N_DIRECTIONS, config.N_RANGE_BINS)
+    example = torch.randn(1, net.in_channels, config.N_DIRECTIONS, config.N_RANGE_BINS)
     #shortcut: classic exporter (dynamo=False) prints a DeprecationWarning. When PyTorch drops it,
     #use dynamo=True and pip install onnxscript.
     torch.onnx.export(net, example, onnx_path, input_names=["image"], output_names=["logits"],
@@ -38,7 +38,7 @@ def main():
     onnx.checker.check_model(onnx.load(onnx_path))
     print(f"Saved {onnx_path}")
 
-    settings = {name: getattr(config, name) for name in data.GRID_NAMES + ["SIGMA_REJECT_M"]}
+    settings = {name: getattr(config, name) for name in data.GRID_NAMES + ["SIGMA_REJECT_M", "INPUT_MODE", "N_INPUT_CHANNELS"]}
     json_path = os.path.join(export_dir, "echo_unet.json")
     with open(json_path, "w") as f:
         json.dump(settings, f, indent=2)

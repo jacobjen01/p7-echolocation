@@ -31,9 +31,9 @@ def save_plots(run_dir, test_set, prediction, baseline_range):
         indices = np.flatnonzero(test_set.locations == location)
         for n, i in enumerate(indices[np.linspace(0, len(indices) - 1, N_PLOTS).astype(int)]):
             fig, (left, right) = plt.subplots(1, 2, figsize=(12, 4), sharey=True)
-            left.imshow(test_set.images[i].astype(np.float32), aspect="auto", origin="lower", extent=extent)
+            left.imshow(data.beamformed_view(test_set.images[i:i + 1])[0], aspect="auto", origin="lower", extent=extent)
             left.plot(target_m[i], directions, "w.", ms=2)  #target dots should sit on bright lines
-            left.set(title="Input image, white = target", xlabel="range (m)", ylabel="direction (deg, + = left)")
+            left.set(title="Input image (per-mic: mean of mics), white = target", xlabel="range (m)", ylabel="direction (deg, + = left)")
             right.plot(target_m[i], directions, "k.", label="target (LiDAR)")
             right.plot(model_m[i], directions, "r.", label="model (valid only)")
             right.plot(baseline_range[i], directions, "bx", ms=3, label="baseline")
@@ -60,8 +60,8 @@ def main():
 
     #Threshold chosen on validation data, never test data, same as the model
     val_set = data.EchoDataset(config.VAL_LOCATIONS)
-    threshold = metrics.choose_baseline_threshold(val_set.images, val_set.target_bin, val_set.mask)
-    baseline_range, baseline_valid = metrics.baseline_scan(test_set.images, threshold)
+    threshold = metrics.choose_baseline_threshold(data.beamformed_view(val_set.images), val_set.target_bin, val_set.mask)
+    baseline_range, baseline_valid = metrics.baseline_scan(data.beamformed_view(test_set.images), threshold)
     baseline_metrics = metrics.scan_metrics(baseline_range, baseline_valid, test_set.target_bin, test_set.mask)
 
     print(f"\nTest locations: {', '.join(config.TEST_LOCATIONS)} ({len(test_set)} pings)")

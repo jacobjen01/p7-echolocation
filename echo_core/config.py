@@ -17,20 +17,12 @@ N_MICS = 7
 PING_WINDOW_S = 0.050  #audio per ping, s (19200 samples). A 5 m echo arrives about 29 ms after the direct chirp
 
 #Microphone array
-<<<<<<< HEAD
-MIC_RING_RADIUS_M = 0.10  #20 cm ring around the transducer
-#Rotated half a step (25.7 deg): straight ahead falls between two mics, none sits in the beam.
-#shortcut: ideal ring. Replace with measured positions once the array is built.
-_MIC_ANGLES_RAD = np.radians(180 / N_MICS + 360 / N_MICS * np.arange(N_MICS))
-MIC_POSITIONS_M = MIC_RING_RADIUS_M * np.stack([np.cos(_MIC_ANGLES_RAD), np.sin(_MIC_ANGLES_RAD)], axis=1)  #(7, 2) x, y
-=======
 #From src/p7_description/urdf/p7_sensors.urdf.xacro, cone mode (forward mode: mic_array 4 mm further back).
 #Board k at -(k+1) x 51.4 deg: mic6 ahead, then mic0-5 clockwise seen from above.
 #Mic hole 106.5 mm out and 16.5 mm anticlockwise of the board centre line.
 _BOARD_ANGLES_RAD = -np.radians(360 / N_MICS * (np.arange(N_MICS) + 1))
 _C, _S = np.cos(_BOARD_ANGLES_RAD), np.sin(_BOARD_ANGLES_RAD)
 MIC_POSITIONS_M = np.stack([0.1065 * _C - 0.0165 * _S, 0.1065 * _S + 0.0165 * _C], axis=1)  #(7, 2) x, y
->>>>>>> 854fe103c699c3f48e062fe77b3dbf07ab76bab3
 #Extra delay per mic after the direct-chirp sync, s. Covers position errors and the direct chirp
 #sounding different per mic angle. Measure: aim at a flat wall, leftover wall-echo delay per mic.
 MIC_DELAY_CORRECTION_S = np.zeros(N_MICS)

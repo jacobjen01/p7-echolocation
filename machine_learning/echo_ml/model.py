@@ -27,14 +27,15 @@ class UNet(nn.Module):
     #encoder output to the matching decoder stage so exact ranges survive the small bottleneck.
     #4 stages: a bottleneck cell sees about 1.4 m of range, enough for a wall and its 2x ghost.
 
-    def __init__(self, base_channels=config.BASE_CHANNELS, n_stages=config.N_STAGES):
+    def __init__(self, base_channels=config.BASE_CHANNELS, n_stages=config.N_STAGES, in_channels=config.N_INPUT_CHANNELS):
         super().__init__()
+        self.in_channels = in_channels
         assert config.N_DIRECTIONS % 2**n_stages == 0, "N_DIRECTIONS must be divisible by 2^N_STAGES"
         assert config.N_RANGE_BINS % 2**n_stages == 0, "N_RANGE_BINS must be divisible by 2^N_STAGES"
         channels = [base_channels * 2**i for i in range(n_stages)]  #16, 32, 64, 128
 
         self.encoder = nn.ModuleList()
-        c_in = 1  #input: one echo image
+        c_in = in_channels  #1 echo image, or 7 per-mic channels
         for c in channels:
             self.encoder.append(double_conv(c_in, c))
             c_in = c
@@ -48,7 +49,7 @@ class UNet(nn.Module):
         self.nothing_head = nn.Conv2d(base_channels, 1, kernel_size=1)
 
     def forward(self, image):
-        #image [batch, 1, 64, 512] -> logits [batch, 64, 513]
+        #image [batch, N_INPUT_CHANNELS, 64, 512] -> logits [batch, 64, 513]
         x = image
         skips = []
         for stage in self.encoder:
@@ -120,6 +121,10 @@ def load_run(run_dir=None, device="cpu"):
             raise SystemExit(f"No trained run in {config.RUNS_DIR}. Run 3_train.py first.")
         run_dir = os.path.dirname(runs[-1])
     checkpoint = torch.load(os.path.join(run_dir, "best.pt"), map_location=device)
-    net = UNet(checkpoint["base_channels"], checkpoint["n_stages"]).to(device)
+    in_channels = checkpoint["model"]["encoder.0.0.weight"].shape[1]  #older runs: 1
+    if in_channels != config.N_INPUT_CHANNELS:
+        raise SystemExit(f"{run_dir} was trained on {in_channels} input channel(s), config.INPUT_MODE gives "
+                         f"{config.N_INPUT_CHANNELS}. Set INPUT_MODE to match the run.")
+    net = UNet(checkpoint["base_channels"], checkpoint["n_stages"], in_channels).to(device)
     net.load_state_dict(checkpoint["model"])
     return run_dir, net.eval(), checkpoint

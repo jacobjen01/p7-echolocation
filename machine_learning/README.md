@@ -27,11 +27,7 @@ Run each step from inside this folder, in order. Put one ROS 2 bag per recording
 
 | Step | Command | Produces |
 |---|---|---|
-<<<<<<< HEAD
-| 1 | `python 1_convert_bags.py` (options: bag folders, `--location`, `--temperature-c`) | One session file per bag in `$ECHO_DATA_DIR/sessions/`. **Not tested yet**: needs real bags. |
-=======
 | 1 | `python 1_convert_bags.py` (options: bag folders, `--location`) | One session file per bag in `$ECHO_DATA_DIR/sessions/`. Reads the `/recordings` stream and `/temperature`, cuts one ping per chirp. `/scan`, `/odom` and `/tf_static` are optional, but training needs `/scan`. Tested on the anechoic bags. |
->>>>>>> 854fe103c699c3f48e062fe77b3dbf07ab76bab3
 | 2 | `python 2_make_dataset.py` | One processed file per session in `$ECHO_DATA_DIR/processed/v1/`. **Not tested yet**: needs real session files. |
 | 3 | `python 3_train.py` (add `--quick` to check that it runs) | `runs/<timestamp>/` with `best.pt`, `last.pt`, `log.csv` and a copy of `config.py` |
 | 4 | `python 4_evaluate.py` (or `python 4_evaluate.py runs/<timestamp>`) | Model and baseline metrics printed side by side, `metrics.json`, example plots in `plots/` |
