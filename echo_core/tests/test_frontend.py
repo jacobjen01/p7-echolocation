@@ -21,7 +21,11 @@ def test_point_reflector():
         add_chirp(mic, emitted_s + echo_path / c, 0.05)  #echo, much weaker
     audio += np.random.default_rng(0).normal(0, 0.002, audio.shape)  #noise
 
+<<<<<<< HEAD
     image = ping_to_image((audio * 20000).astype(np.int16), np.zeros(config.N_MICS), 20.0)
+=======
+    image = ping_to_image((audio * 20000).astype(np.int16), 20.0)
+>>>>>>> 854fe103c699c3f48e062fe77b3dbf07ab76bab3
 
     assert image.shape == (config.N_DIRECTIONS, config.N_RANGE_BINS)
     direction, range_bin = np.unravel_index(image.argmax(), image.shape)
