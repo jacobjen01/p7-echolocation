@@ -96,6 +96,37 @@ Inside container do:
 ```bash
 colcon build
 ```
+
+## Networking
+The sensor box needs two networks set up correctly. A wireless network with internet access (if you want to be able to pull from github otherwise a local wireless network to ssh over is fine) and the wired internal network.
+
+### Wireless network (wifi)
+1. Get a wifi router and log into it in a browser by typing its ip in the search bar (or whatever lets you edit your specific routers settings) fx for our tplink router we wrote 192.168.1.1
+
+2. reserve an ip for the jetson in the DHCP settings using its mac address, to ensure it always has the same ip (192.168.1.101). Also change the routers ip address in the LAN settings to 192.168.1.1
+
+## Wired network (internal in jetson)
+1. ssh into the Jetson by doing:
+```bash
+ssh -x gr762@192.168.1.101
+```
+
+2. Run:
+```bash
+sudo nmtui
+```
+
+3. Go to edit connection and edit the wired connection (probably called wired connection 1)
+
+4. Since we need to be able to connect to both the lidar which has ip 192.168.0.7 by default and the spot which has ip 10.0.0.3 by default (if plugged into rear of spot) change ipv4 to manual and add the ips 192.168.0.101 and 10.0.0.101. Leave gateway empty. Now you should be able to do
+```bash
+ping 192.168.0.7
+```
+and
+```bash
+ping 10.0.0.3
+```
+
 ## SSH into jetson
 To ssh into the jetson nano connect to the tplink router and run the following command:
 ```bash

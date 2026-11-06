@@ -29,6 +29,7 @@ setup(
         'console_scripts': [
             'service_recorder = p7_recorder.service_recorder:main',
             'publishing_recorder = p7_recorder.publishing_recorder:main',
+            'temp_sensor = p7_recorder.temp_sensor:main'
         ],
     },
 )
