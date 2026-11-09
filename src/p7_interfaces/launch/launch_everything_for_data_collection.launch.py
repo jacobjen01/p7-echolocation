@@ -3,6 +3,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -29,8 +30,17 @@ def generate_launch_description():
         DeclareLaunchArgument('lidar_config',
                               default_value=os.path.join(workspace, 'config', 'lidar.yaml'),
                               description='Path to lidar yaml file'),
+        DeclareLaunchArgument('enable_play',
+                              default_value='true',
+                              description='Whether to launch the p7_audio_helpers play node'),
         include('launch_mics.launch.py', 'mics_config'),
         include('launch_lidar.launch.py', 'lidar_config'),
+        # Payload frames from the URDF, published once on /tf_static
+        GroupAction(scoped=True, actions=[
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(os.path.join(
+                    get_package_share_directory('p7_description'), 'launch', 'description.launch.py'))),
+        ]),
         # RealSense camera with IMU enabled; unite_imu_method 2 = linear
         # interpolation, publishing combined gyro+accel on /camera/camera/imu
         GroupAction(scoped=True, actions=[
@@ -49,5 +59,13 @@ def generate_launch_description():
             executable='temp_sensor',
             name='temp_sensor',
             output='screen',
+        ),
+
+        Node(
+            package='p7_audio_helpers',
+            executable='play',
+            name='player',
+            output='screen',
+            condition=IfCondition(LaunchConfiguration('enable_play')),
         ),
     ])
