@@ -9,6 +9,7 @@ from p7_interfaces.srv import GetRecording
 
 import Jetson.GPIO as GPIO
 import time
+from std_msgs.msg import Header
 
 class Player(Node):
     def __init__(self):
@@ -18,12 +19,21 @@ class Player(Node):
 
         self.PIN = 33
 
+        self.pub = self.create_publisher(Header, 'chirp_emitted', 10)
+
         GPIO.setup(self.PIN, GPIO.OUT, initial=GPIO.LOW)
 
-        self.timer = self.create_timer(1, self.service_callback)
+        self.timer = self.create_timer(0.1, self.service_callback)
 
     def service_callback(self):
         self.get_logger().info("playing")
+
+
+        msg = Header()
+        msg.stamp = self.get_clock().now().to_msg()
+        msg.frame_id = 'skibidi_frame'
+        
+        self.pub.publish(msg)
 
         GPIO.output(self.PIN, GPIO.HIGH)
         time.sleep(0.001)

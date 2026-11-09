@@ -46,14 +46,19 @@ class spotCommandForwarder(Node):
         # 6. Creating subscription to velocity command
         self.create_subscription(Twist, 'cmd_vel', self.velocity_callback, 10)
         self.get_logger().info("Ready and listening to cmd_vel topic")
+        self.velocity_command_duration = 0.1
+
 
         #Watchdog timer to ensure we send 0 command if we do not receive something for a while
-        self.watchdog_timeout_sec = 0.5
+        self.watchdog_timeout_sec = 0.1
         self.watchdog_timer = self.create_timer(self.watchdog_timeout_sec, self.watchdog_callback)
+        
+        self.is_moving = False
 
     def velocity_callback(self, msg: Twist):
         #Reset watchdog timer
         self.watchdog_timer.reset()
+        self.is_moving = True
 
         #Parse data
         v_x = msg.linear.x
@@ -64,25 +69,30 @@ class spotCommandForwarder(Node):
         
         try:
             #build command
-            walk_cmd = self.RobotCommandBuilder.synchro_velocity_command(v_x=v_x, v_y=v_y, v_rot=v_rot)
+            walk_cmd = RobotCommandBuilder.synchro_velocity_command(v_x=v_x, v_y=v_y, v_rot=v_rot)
 
             #send command
-            self.command_client.robot_command(walk_cmd)
+            self.command_client.robot_command(walk_cmd, end_time_secs=time.time() + self.velocity_command_duration)
 
         except Exception as e:
             self.get_logger().error(f'Failed to send vel cmd: {e}')
     
 
     def watchdog_callback(self):
-        """Triggers KUN hvis der IKKE er modtaget en besked i 500 ms."""
-        self.get_logger().warn("Watchdog timeout! No cmd_vel received for 500ms. Stopping robot.")
-        
-        # Send en STOP-kommando (alle hastigheder er 0.0)
-        self.send_velocity(0.0, 0.0, 0.0)
-        
-        # Stop timeren så den ikke bliver ved med at advare i terminalen, 
-        # indtil en ny besked eventuelt vækker den i velocity_callback (via reset)
-        # self.watchdog_timer.cancel()
+        """Fires only if no cmd_vel message arrived within the timeout."""
+        if not self.is_moving:
+            self.get_logger().info("Already not moving")
+            return
+
+        self.get_logger().warn(f"Watchdog timeout! No cmd_vel for {self.watchdog_timeout_sec * 1000} ms. Stopping robot.", throttle_duration_sec=5.0)
+        try:
+            stand_cmd = RobotCommandBuilder.synchro_stand_command()
+            self.command_client.robot_command(stand_cmd)
+            # stop_cmd = RobotCommandBuilder.synchro_velocity_command(v_x=0.0, v_y=0.0, v_rot=0.0)
+            # self.command_client.robot_command(stop_cmd, end_time_secs=time.time() + self.velocity_command_duration)
+            self.is_moving = False
+        except Exception as e:
+            self.get_logger().error(f'Failed to send stop cmd: {e}')
 
 
     def cleanup(self):
