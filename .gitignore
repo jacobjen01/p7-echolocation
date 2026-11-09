@@ -5,3 +5,5 @@ build/
 rosbags/
 lidar_data/
 ssd_mount/
+test_configs_rosbags/
+
