@@ -303,17 +303,18 @@ if __name__ == "__main__":
 
     
 
-    sample_rate, audio_data = read_wav_file("recordings/data/quiet_1s.wav")
-    filtered_audio= band_pass_filter(audio_data, sample_rate, lowcut=20000, highcut=70000, order=4)
-    time_now = time.time()
-    segment = extract_audio_segment(filtered_audio, sample_rate, start_time=0, end_time=1)
-    matched_output = matched_filter(segment, template)
-    envelope_output = envelope(matched_output)
-    threshold_amplitude = compute_threshold(envelope_output)
-    print(find_pings(envelope_output, sample_rate, threshold_amplitude, template))
-    #plot_matched_filter_output(matched_output, sample_rate)
-    time_spent = time.time()-time_now
-    print(time_spent)
+    sample_rate, audio_data = read_wav_file("/home/artem/ros_bag/standing_still_1_1/mic_mic0.wav")
+    plot_time_and_spectrum(audio_data, sample_rate, seconds=5, npersegment=8192)
+    # filtered_audio= band_pass_filter(audio_data, sample_rate, lowcut=20000, highcut=70000, order=4)
+    # time_now = time.time()
+    # segment = extract_audio_segment(filtered_audio, sample_rate, start_time=0, end_time=1)
+    # matched_output = matched_filter(segment, template)
+    # envelope_output = envelope(matched_output)
+    # threshold_amplitude = compute_threshold(envelope_output)
+    # print(find_pings(envelope_output, sample_rate, threshold_amplitude, template))
+    # #plot_matched_filter_output(matched_output, sample_rate)
+    # time_spent = time.time()-time_now
+    # print(time_spent)
 
           
 
