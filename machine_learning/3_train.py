@@ -1,5 +1,5 @@
 #Step 3: train the U-Net on TRAIN_LOCATIONS, validate on VAL_LOCATIONS after every epoch.
-#Writes RUNS_DIR/<timestamp>/: config.py copy, log.csv, best.pt (lowest val loss), last.pt.
+#Writes RUNS_DIR/<timestamp>/: config.py copy, log.csv, best.pt (highest val score_pct), last.pt.
 #Epoch = one pass through all training pings. Batch = BATCH_SIZE pings per weight update.
 #Augmentation = small random gain and noise changes on training pings, so the net memorises less.
 import argparse
@@ -15,6 +15,7 @@ from echo_ml import data, metrics, model
 
 QUICK_EPOCHS = 2  #epochs with --quick
 QUICK_PINGS = 64  #training and validation pings with --quick
+LOG_COLUMNS = ["score_pct"] + [f"hit_{lo}-{lo + 1}m_pct" for lo in range(5)] + ["range_error_cm", "missed_obstacle_pct", "false_alarm_pct"]
 
 
 def main():
@@ -49,11 +50,11 @@ def main():
     shutil.copy(config.__file__, run_dir)
     log_path = os.path.join(run_dir, "log.csv")
     with open(log_path, "w") as log:
-        log.write("epoch,train_loss,val_loss,val_range_error_cm,val_missed_obstacle_pct,seconds\n")
+        log.write(",".join(["epoch", "train_loss", "val_loss"] + [f"val_{c}" for c in LOG_COLUMNS] + ["seconds"]) + "\n")
     print(f"Run folder: {run_dir}")
-    print("epoch  train_loss  val_loss  val_range_error_cm  val_missed_obstacle_%  seconds")
+    print("epoch  train_loss  val_loss " + " ".join(f"{c.replace('_pct', '%').replace('_cm', ' cm'):>12}" for c in LOG_COLUMNS) + "  seconds")
 
-    best_loss, epochs_without_improvement = float("inf"), 0
+    best_score, epochs_without_improvement = -1.0, 0
     for epoch in range(1, max_epochs + 1):
         start = time.time()
         net.train()  #BatchNorm uses batch statistics while training
@@ -68,17 +69,18 @@ def main():
 
         val = model.predict(net, val_loader, device)
         val_metrics = metrics.scan_metrics(val["range_m"], val["valid"], val["target_bin"], val["mask"])
-        values = (epoch, np.mean(train_losses), val["loss"], val_metrics["range_error_cm"],
-                  val_metrics["missed_obstacle_pct"], time.time() - start)
-        print("{:5d}  {:10.4f}  {:8.4f}  {:18.2f}  {:21.2f}  {:7.0f}".format(*values))
+        columns = [val_metrics[c] for c in LOG_COLUMNS]
+        print(f"{epoch:5d}  {np.mean(train_losses):10.4f}  {val['loss']:8.4f} " + " ".join(f"{v:12.1f}" for v in columns)
+              + f"  {time.time() - start:7.0f}", flush=True)
         with open(log_path, "a") as log:
-            log.write("{},{:.4f},{:.4f},{:.2f},{:.2f},{:.0f}\n".format(*values))
+            log.write(f"{epoch},{np.mean(train_losses):.4f},{val['loss']:.4f}," + ",".join(f"{v:.2f}" for v in columns)
+                      + f",{time.time() - start:.0f}\n")
 
         model.save_checkpoint(os.path.join(run_dir, "last.pt"), net, epoch, val_metrics)
-        #Select on val loss, not range error: range error only counts reported directions,
-        #so a net that reports almost nothing would win.
-        if val["loss"] < best_loss:
-            best_loss, epochs_without_improvement = val["loss"], 0
+        #Select on score_pct, not val loss (rises while the scan gets better) and not range error
+        #(only counts reported directions, so a net that reports almost nothing would win).
+        if val_metrics["score_pct"] > best_score:
+            best_score, epochs_without_improvement = val_metrics["score_pct"], 0
             model.save_checkpoint(os.path.join(run_dir, "best.pt"), net, epoch, val_metrics)
         else:
             epochs_without_improvement += 1
@@ -86,7 +88,7 @@ def main():
                 print(f"Stopping early: no improvement for {config.EARLY_STOP_PATIENCE} epochs")
                 break
 
-    print(f"Best validation loss: {best_loss:.4f}. Next: python 4_evaluate.py {run_dir}")
+    print(f"Best validation score: {best_score:.1f}%. Next: python 4_evaluate.py {run_dir}")
 
 
 if __name__ == "__main__":

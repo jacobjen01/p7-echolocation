@@ -12,6 +12,7 @@ def _percent(count, total):
 
 def scan_metrics(range_m, valid, target_bin, mask):
     #Inputs [N, 64]: predicted range (m), valid, target bin, mask. Returns a dict:
+    #score_pct (step 3 picks the best epoch on it), hit_<band>_pct (obstacles hit per LiDAR range band),
     #found_obstacle_pct (obstacle directions with any reported range: range error alone favours a net that rarely reports),
     #range_error_cm (mean abs error where both give a range), within_5cm_pct, within_10cm_pct,
     #missed_obstacle_pct (obstacle < NEAR_OBSTACLE_M not seen or > MISS_TOO_FAR_M too far),
@@ -27,7 +28,16 @@ def scan_metrics(range_m, valid, target_bin, mask):
         missed = near & (~valid | (range_m - target_m > config.MISS_TOO_FAR_M))
 
     target_nothing = mask & (target_bin == config.NOTHING_CLASS)
+    #hit = reported within HIT_TOLERANCE (grows with range). score = hits / (obstacles + reports - hits):
+    #100 only if every obstacle is hit and nothing else is reported, so neither caution nor guessing wins.
+    with np.errstate(invalid="ignore"):
+        hit = both & (np.abs(range_m - target_m) <= config.HIT_TOLERANCE_M + config.HIT_TOLERANCE_PER_M * target_m)
+    reported = mask & valid
+    bands = {f"hit_{lo}-{lo + 1}m_pct": _percent((hit & (target_m >= lo) & (target_m < lo + 1)).sum(),
+                                                 (has_obstacle & (target_m >= lo) & (target_m < lo + 1)).sum()) for lo in range(5)}
     return {
+        "score_pct": _percent(hit.sum(), has_obstacle.sum() + reported.sum() - hit.sum()),
+        **bands,
         "found_obstacle_pct": _percent(both.sum(), has_obstacle.sum()),
         "range_error_cm": float(100.0 * error_m.mean()) if error_m.size else float("nan"),
         "within_5cm_pct": _percent((error_m <= 0.05).sum(), error_m.size),

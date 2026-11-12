@@ -1,5 +1,5 @@
 #Step 5: best.pt -> <run>/export/echo_unet.onnx (input "image" [1, N_PINGS_STACKED, 64, 512], output "logits"
-#[1, 64, 513]) and echo_unet.json (grid settings, N_PINGS_STACKED, SIGMA_REJECT_M) for the ROS node.
+#[1, 64, 513]) and echo_unet.json (grid settings, N_PINGS_STACKED, SIGMA_REJECT_M, SIGMA_REJECT_PER_M) for the ROS node.
 #The node keeps the last N_PINGS_STACKED images, newest first.
 #ONNX = standard network file format; the robot runs it with onnxruntime, without PyTorch.
 #The node must refuse to run if the JSON grid differs from its echo_core, and turns logits into
@@ -40,7 +40,7 @@ def main():
     onnx.checker.check_model(onnx.load(onnx_path))
     print(f"Saved {onnx_path}")
 
-    settings = {name: getattr(config, name) for name in data.GRID_NAMES + ["SIGMA_REJECT_M"]}
+    settings = {name: getattr(config, name) for name in data.GRID_NAMES + ["SIGMA_REJECT_M", "SIGMA_REJECT_PER_M"]}
     settings["N_PINGS_STACKED"] = n_pings
     json_path = os.path.join(export_dir, "echo_unet.json")
     with open(json_path, "w") as f:

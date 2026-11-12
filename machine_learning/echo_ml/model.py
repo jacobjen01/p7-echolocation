@@ -14,11 +14,17 @@ import config
 from echo_ml import postprocess
 
 
+class WrapConv(nn.Conv2d):
+    #3x3 conv that keeps the size: directions wrap round (the image covers 360 deg), ranges are zero-padded
+    def forward(self, x):
+        return super().forward(F.pad(torch.cat([x[:, :, -1:], x, x[:, :, :1]], dim=2), (1, 1)))
+
+
 def double_conv(c_in, c_out):
     #Two (3x3 conv, BatchNorm, ReLU) blocks, keeps the image size. No conv bias: BatchNorm removes it anyway.
     return nn.Sequential(
-        nn.Conv2d(c_in, c_out, kernel_size=3, padding=1, bias=False), nn.BatchNorm2d(c_out), nn.ReLU(inplace=True),
-        nn.Conv2d(c_out, c_out, kernel_size=3, padding=1, bias=False), nn.BatchNorm2d(c_out), nn.ReLU(inplace=True),
+        WrapConv(c_in, c_out, kernel_size=3, bias=False), nn.BatchNorm2d(c_out), nn.ReLU(inplace=True),
+        WrapConv(c_out, c_out, kernel_size=3, bias=False), nn.BatchNorm2d(c_out), nn.ReLU(inplace=True),
     )
 
 
@@ -64,9 +70,12 @@ class UNet(nn.Module):
 
 
 def soft_targets(target_bin):
-    #target_bin [batch, 64] -> probabilities [batch, 64, 513]: Gaussian around the true bin, or all on "nothing"
+    #target_bin [batch, 64] -> probabilities [batch, 64, 513]: Gaussian around the true bin, or all on "nothing".
+    #The Gaussian widens with range: far echoes are weak, a far wall may wobble a little (10 Hz smooths it).
     bins = torch.arange(config.N_RANGE_BINS, device=target_bin.device)
-    gaussian = torch.exp(-0.5 * ((bins - target_bin[..., None]) / config.TARGET_SIGMA_BINS) ** 2)  #(batch, 64, 512)
+    range_m = config.RANGE_MIN_M + config.RANGE_BIN_M * (target_bin[..., None].clamp(max=config.N_RANGE_BINS - 1) + 0.5)
+    sigma_bins = (config.TARGET_SIGMA_M + config.TARGET_SIGMA_PER_M * range_m) / config.RANGE_BIN_M  #(batch, 64, 1)
+    gaussian = torch.exp(-0.5 * ((bins - target_bin[..., None]) / sigma_bins) ** 2)  #(batch, 64, 512)
     gaussian = gaussian / gaussian.sum(dim=-1, keepdim=True)
     nothing = (target_bin == config.NOTHING_CLASS)[..., None]  #(batch, 64, 1)
     return torch.cat([torch.where(nothing, 0.0, gaussian), nothing.float()], dim=-1)
@@ -89,7 +98,7 @@ def predict(net, loader, device):
         logits = net(image.to(device))
         losses.append(masked_soft_cross_entropy(logits, target_bin.to(device), mask.to(device)).item())
         range_m, _, valid = postprocess.logits_to_scan(
-            logits, config.RANGE_MIN_M, config.RANGE_MAX_M, config.SIGMA_REJECT_M)
+            logits, config.RANGE_MIN_M, config.RANGE_MAX_M, config.SIGMA_REJECT_M, config.SIGMA_REJECT_PER_M)
         for key, value in zip(out, (range_m, valid, target_bin, mask)):
             out[key].append(value.cpu().numpy())
     out = {key: np.concatenate(value) for key, value in out.items()}

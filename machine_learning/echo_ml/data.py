@@ -101,8 +101,13 @@ class EchoDataset(torch.utils.data.Dataset):
         for _ in range(config.N_PINGS_STACKED - 1):
             pings.append(self.previous[pings[-1]])
         image = torch.from_numpy(self.images[pings].astype(np.float32))
+        target_bin, mask = torch.from_numpy(self.target_bin[i]), torch.from_numpy(self.mask[i])
         if self.augment:
             #Image-level only. Raw-audio augmentation belongs in step 2.
             image = image + config.AUGMENT_GAIN_STD * torch.randn(())  #gain change
             image = image + config.AUGMENT_NOISE_STD * torch.randn_like(image)  #pixel noise
-        return image, torch.from_numpy(self.target_bin[i]), torch.from_numpy(self.mask[i])
+            #Turn the robot: the image covers 360 deg, so rolling the rows is a new heading in the same room.
+            #ponytail: ignores that the mic ring and robot body are not fully symmetric
+            k = int(torch.randint(config.N_DIRECTIONS, ()))
+            image, target_bin, mask = image.roll(k, dims=1), target_bin.roll(k), mask.roll(k)
+        return image, target_bin, mask

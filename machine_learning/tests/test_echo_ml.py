@@ -62,15 +62,17 @@ def test_loss():
 
 
 def test_postprocess():
-    logits = torch.zeros(1, 3, config.N_RANGE_BINS + 1)  #3 directions
+    logits = torch.zeros(1, 4, config.N_RANGE_BINS + 1)  #4 directions
     logits[0, 0, 100] = 30.0  #sharp peak at bin 100: valid
     logits[0, 1, config.NOTHING_CLASS] = 30.0  #nothing wins: not valid
     #direction 2 stays flat: sigma too large, not valid
+    logits[0, 3, :config.N_RANGE_BINS] = -10.0  #obstacle spread over 21 bins: "nothing" beats every single bin
+    logits[0, 3, 90:111], logits[0, 3, config.NOTHING_CLASS] = 5.0, 7.0  #but P(nothing) is only ~0.26: valid
     range_m, sigma_m, valid = postprocess.logits_to_scan(
-        logits, config.RANGE_MIN_M, config.RANGE_MAX_M, config.SIGMA_REJECT_M)
+        logits, config.RANGE_MIN_M, config.RANGE_MAX_M, config.SIGMA_REJECT_M, config.SIGMA_REJECT_PER_M)
 
     assert torch.isclose(range_m[0, 0], torch.tensor(data.RANGES_M[100], dtype=torch.float32))
     assert sigma_m[0, 0] < 0.01
     assert torch.isinf(range_m[0, 1])
     assert sigma_m[0, 2] > config.SIGMA_REJECT_M
-    assert valid.tolist() == [[True, False, False]]
+    assert valid.tolist() == [[True, False, False, True]]

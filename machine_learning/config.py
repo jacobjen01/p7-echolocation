@@ -24,7 +24,8 @@ N_SAMPLES_PER_PING = round(SAMPLE_RATE_HZ * PING_WINDOW_S)  #audio samples per m
 #Labels
 SECTOR_HALF_WIDTH_DEG = 180.0  #directions outside are masked. Cone mode hears all round; forward-mode data: 30
 BLOCKED_M = 0.35  #LiDAR return closer than this masks the direction: a robot part (A1: something at 145-155 deg, 7 or 30 cm) blocks the view
-TARGET_SIGMA_BINS = 2.0  #width of the soft target around the true bin, bins (about 2 cm)
+TARGET_SIGMA_M = 0.02  #width of the soft target around the true range at 0 m, m
+TARGET_SIGMA_PER_M = 0.0325  #plus this per metre of range: 2 cm at 0 m, 15 cm at 4 m
 MAX_PAIR_GAP_S = 0.06  #drop pings with no LiDAR scan within this time, s. Over half the 10 Hz scan period: chirps sit ~45 ms from a scan
 ASSUMED_TEMPERATURE_C = 20.0  #used when a session has no temperature, deg C
 
@@ -46,13 +47,16 @@ BATCH_SIZE = 32  #pings per weight update
 LEARNING_RATE = 1e-3  #start step size, falls to 0 along a cosine
 WEIGHT_DECAY = 1e-4  #pulls weights towards 0 against overfitting
 MAX_EPOCHS = 100  #upper limit on passes through the training data
-EARLY_STOP_PATIENCE = 10  #stop after this many epochs without a lower val loss
+EARLY_STOP_PATIENCE = 10  #stop after this many epochs without a higher val score_pct (val loss is a poor guide)
 SEED = 0  #same seed, same run
 AUGMENT_GAIN_STD = 0.5  #random constant added to the log image = gain change, image units
 AUGMENT_NOISE_STD = 0.05  #random noise per pixel, image units
 
 #Output and metrics
-SIGMA_REJECT_M = 0.30  #directions with larger uncertainty report no return, m
+SIGMA_REJECT_M = 0.30  #directions with larger uncertainty report no return, m, at 0 m
+SIGMA_REJECT_PER_M = 0.05  #plus this per metre of range: 0.30 m at 0 m, 0.50 m at 4 m
+HIT_TOLERANCE_M = 0.10  #a report this close to the LiDAR counts as a hit, m, at 0 m
+HIT_TOLERANCE_PER_M = 0.05  #plus this per metre of range: 10 cm at 0 m, 30 cm at 4 m
 NEAR_OBSTACLE_M = 1.0  #obstacles closer than this must not be missed, m
 MISS_TOO_FAR_M = 0.2  #a prediction this much too far counts as a miss, m
 
