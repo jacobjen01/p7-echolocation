@@ -21,8 +21,11 @@ RANGES_M = config.RANGE_MIN_M + config.RANGE_BIN_M * (np.arange(config.N_RANGE_B
 
 
 def make_targets(ranges_m, angles_rad):
-    #LiDAR returns [N, B] (m, rad, array frame, NaN = no return) -> target_bin int16 [N, 64], mask bool [N, 64].
+    #LiDAR beams [N, B] (m, rad, array frame; NaN range = no return, NaN angle too = padding)
+    #-> target_bin int16 [N, 64], mask bool [N, 64].
     #Target = nearest return inside each direction bin; none within RANGE_MAX_M = NOTHING_CLASS.
+    #Masked when most beams of the bin got no return: the LiDAR could not look there (speaker poles, glass),
+    #so "nothing" would be a wrong label. The S3 reaches ~40 m, an empty room always returns.
     ranges_m = np.asarray(ranges_m, dtype=np.float64)
     angles_deg = np.degrees(np.asarray(angles_rad, dtype=np.float64))
     n_pings = ranges_m.shape[0]
@@ -30,11 +33,15 @@ def make_targets(ranges_m, angles_rad):
     lower_edge = config.DIRECTION_MIN_DEG - config.DIRECTION_STEP_DEG / 2  #bin = centre +- half a step
     with np.errstate(invalid="ignore"):  #NaN angles are dropped below
         direction = np.floor((angles_deg - lower_edge) % 360 / config.DIRECTION_STEP_DEG)  #% 360: +178 deg is the -180 bin
-    usable = np.isfinite(ranges_m) & (direction >= 0) & (direction < config.N_DIRECTIONS)
+    beam = (direction >= 0) & (direction < config.N_DIRECTIONS)  #False for padding (NaN angle)
+    usable = beam & np.isfinite(ranges_m)
 
     nearest = np.full((n_pings, config.N_DIRECTIONS), np.inf)  #inf = no return in this bin
     ping = np.broadcast_to(np.arange(n_pings)[:, None], ranges_m.shape)
     np.minimum.at(nearest, (ping[usable], direction[usable].astype(int)), ranges_m[usable])
+    beams, empty = np.zeros((2, n_pings, config.N_DIRECTIONS))
+    np.add.at(beams, (ping[beam], direction[beam].astype(int)), 1)
+    np.add.at(empty, (ping[beam & ~usable], direction[beam & ~usable].astype(int)), 1)
 
     in_range = (nearest >= config.RANGE_MIN_M) & (nearest < config.RANGE_MAX_M)
     with np.errstate(invalid="ignore"):  #inf values are replaced below
@@ -43,6 +50,7 @@ def make_targets(ranges_m, angles_rad):
 
     in_sector = np.abs(DIRECTIONS_DEG) <= config.SECTOR_HALF_WIDTH_DEG  #(64,)
     mask = in_sector[None, :] & ~(nearest < config.BLOCKED_M)  #robot parts / blocked view, and the direct chirp hides it anyway
+    mask &= ~(empty > config.BLIND_FRACTION * beams)  #LiDAR blind here
     return target_bin, mask
 
 
@@ -64,7 +72,7 @@ class EchoDataset(torch.utils.data.Dataset):
     #A DataLoader groups the pings into batches. augment=True for training only.
 
     def __init__(self, locations, augment=False):
-        images, targets, masks, names = [], [], [], []
+        images, targets, masks, names, sessions = [], [], [], [], []
         for path in sorted(glob.glob(os.path.join(config.PROCESSED_DIR, "*.h5"))):
             with h5py.File(path, "r") as f:
                 if f.attrs["location"] not in locations:
@@ -77,6 +85,7 @@ class EchoDataset(torch.utils.data.Dataset):
                 targets.append(f["target_bin"][:])
                 masks.append(f["mask"][:])
                 names += [f.attrs["location"]] * len(targets[-1])
+                sessions += [f.attrs["session"]] * len(targets[-1])
         if not images:
             raise FileNotFoundError(f"No processed files for {locations} in {config.PROCESSED_DIR}. "
                                     "Run 2_make_dataset.py first, and check the location names in config.py.")
@@ -84,6 +93,7 @@ class EchoDataset(torch.utils.data.Dataset):
         self.target_bin = np.concatenate(targets).astype(np.int64)  #(N, 64)
         self.mask = np.concatenate(masks)  #(N, 64)
         self.locations = np.array(names)  #(N,)
+        self.sessions = np.array(sessions)  #(N,), session file name of each ping
         self.augment = augment
         #Previous ping in the same session; the first ping of a session repeats itself.
         #shortcut: ignores dropped pings, so a gap can make "previous" a few 100 ms older.

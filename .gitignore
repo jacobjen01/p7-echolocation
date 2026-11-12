@@ -5,3 +5,5 @@ build/
 rosbags/
 lidar_data/
 data_from_inno/
+/data/
+/*.zip

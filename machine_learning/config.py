@@ -12,7 +12,7 @@ from echo_core.config import (
 DATA_DIR = os.environ.get("ECHO_DATA_DIR", "/data")  #data root, /data is the Docker mount
 RAW_BAG_DIR = os.path.join(DATA_DIR, "raw_bags")  #ROS 2 bags, input to step 1
 SESSION_DIR = os.path.join(DATA_DIR, "sessions")  #one .h5 per recording, from step 1
-PROCESSED_VERSION = "v5"  #bump when echo_core changes, keeps old data reproducible
+PROCESSED_VERSION = "v6"  #bump when echo_core or the labels change, keeps old data reproducible. v6: LiDAR-blind directions masked
 PROCESSED_DIR = os.path.join(DATA_DIR, "processed", PROCESSED_VERSION)  #network inputs, from step 2
 RUNS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runs")  #checkpoints, logs, exports
 
@@ -24,6 +24,8 @@ N_SAMPLES_PER_PING = round(SAMPLE_RATE_HZ * PING_WINDOW_S)  #audio samples per m
 #Labels
 SECTOR_HALF_WIDTH_DEG = 180.0  #directions outside are masked. Cone mode hears all round; forward-mode data: 30
 BLOCKED_M = 0.35  #LiDAR return closer than this masks the direction: a robot part (A1: something at 145-155 deg, 7 or 30 cm) blocks the view
+BLIND_FRACTION = 0.8  #more than this share of a direction's beams without return masks it. Speaker poles hide ~10% of beams;
+#0.8 masks the 2 fully hidden A1 directions and keeps partly hidden ones, whose other beams still see the wall
 TARGET_SIGMA_M = 0.02  #width of the soft target around the true range at 0 m, m
 TARGET_SIGMA_PER_M = 0.0325  #plus this per metre of range: 2 cm at 0 m, 15 cm at 4 m
 MAX_PAIR_GAP_S = 0.06  #drop pings with no LiDAR scan within this time, s. Over half the 10 Hz scan period: chirps sit ~45 ms from a scan

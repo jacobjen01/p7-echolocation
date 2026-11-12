@@ -29,20 +29,24 @@ def test_make_targets():
         (0.2, 2.0),  #direction 0 deg, further away
         (-0.3, 1.0),  #direction 0 deg, nearest: wins
         (5.6, 0.30),  #closer than BLOCKED_M: masked
-        (22.5, np.nan),  #no return: nothing
+        (22.5, np.nan),  #only beam without return: LiDAR blind, masked
+        (45.0, np.nan), (45.5, 3.0), (46.0, 3.5),  #one of three without return: nearest return counts
+        (67.5, 7.0),  #return beyond RANGE_MAX_M: nothing, scored
         (178.0, 2.0),  #wraps round to the -180 deg bin
+        (np.nan, np.nan),  #padding: no beam at all
     ]
     angles = np.radians([[a for a, _ in returns]])
     ranges = np.array([[r for _, r in returns]])
     target_bin, mask = data.make_targets(ranges, angles)
 
-    direction = {deg: round((deg - config.DIRECTION_MIN_DEG) / config.DIRECTION_STEP_DEG) for deg in (-180, 0, 5.6, 22.5)}
+    direction = {deg: round((deg - config.DIRECTION_MIN_DEG) / config.DIRECTION_STEP_DEG) for deg in (-180, 0, 5.6, 22.5, 45, 67.5)}
     assert target_bin.shape == mask.shape == (1, config.N_DIRECTIONS)
     assert target_bin[0, direction[0]] == int((1.0 - config.RANGE_MIN_M) / config.RANGE_BIN_M)
     assert target_bin[0, direction[-180]] == int((2.0 - config.RANGE_MIN_M) / config.RANGE_BIN_M)
-    assert target_bin[0, direction[22.5]] == config.NOTHING_CLASS
-    assert mask[0, direction[0]] and mask[0, direction[22.5]]
-    assert not mask[0, direction[5.6]]
+    assert target_bin[0, direction[45]] == int((3.0 - config.RANGE_MIN_M) / config.RANGE_BIN_M)
+    assert target_bin[0, direction[67.5]] == config.NOTHING_CLASS
+    assert mask[0, direction[0]] and mask[0, direction[45]] and mask[0, direction[67.5]]
+    assert not mask[0, direction[5.6]] and not mask[0, direction[22.5]]
 
 
 def test_loss():

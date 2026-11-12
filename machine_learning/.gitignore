@@ -3,5 +3,6 @@ runs/
 # Generated or recorded data, if ECHO_DATA_DIR points inside this folder
 data/
 *.h5
+.venv/
 __pycache__/
 .pytest_cache/

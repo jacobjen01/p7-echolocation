@@ -1,7 +1,7 @@
 #Step 1: ROS 2 bags (RAW_BAG_DIR, one folder each) -> one session file per bag, SESSION_DIR/<bag>.h5.
 #The recorder streams all mics continuously, so pings are cut out where the direct chirp is.
 #Session file, N pings: audio int16 [N, 7, 19200], t_chirp float64 [N] (s, ROS time),
-#lidar_ranges / lidar_angles float32 [N, B] (m / rad, array frame, NaN = no return), pose float32 [N, 3]
+#lidar_ranges / lidar_angles float32 [N, B] (m / rad, array frame; NaN range = no return, NaN angle too = padding), pose float32 [N, 3]
 #(x m, y m, yaw rad, NaN without /odom). Without /scan the LiDAR is all NaN: fine for checks, not for training.
 #Attrs: location, session, temperature_c (NaN if unknown), sample_rate_hz, created.
 #Raw audio is kept, so echo_core can change later without re-recording.
@@ -63,12 +63,14 @@ def lidar_to_array(transforms):
 
 
 def scan_in_array_frame(scan, transform):
-    #LaserScan -> ranges [B] (m, NaN = no return), angles [B] (rad), both in the array frame
+    #LaserScan -> ranges [B] (m, NaN = no return), angles [B] (rad), both in the array frame.
+    #No-return beams keep their angle: step 2 masks directions the LiDAR could not see into.
     r = np.asarray(scan.ranges, dtype=np.float64)
     a = scan.angle_min + scan.angle_increment * np.arange(len(r))
     r[~np.isfinite(r) | (r < scan.range_min) | (r > scan.range_max)] = np.nan
-    points = transform @ np.stack([r * np.cos(a), r * np.sin(a), np.ones_like(r)])  #(3, B)
-    return np.hypot(points[0], points[1]), np.arctan2(points[1], points[0])
+    d = np.where(np.isnan(r), 10.0, r)  #no return: a point 10 m out gives the direction, the 4 mm LiDAR offset vanishes there
+    points = transform @ np.stack([d * np.cos(a), d * np.sin(a), np.ones_like(d)])  #(3, B)
+    return np.where(np.isnan(r), np.nan, np.hypot(points[0], points[1])), np.arctan2(points[1], points[0])
 
 
 def nearest_index(times, queries):
