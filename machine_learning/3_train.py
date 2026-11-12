@@ -21,6 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description="Step 3: train the U-Net.")
     parser.add_argument("--quick", action="store_true",
                         help=f"{QUICK_EPOCHS} epochs on {QUICK_PINGS} pings, to check that everything runs")
+    parser.add_argument("--epochs", type=int, default=config.MAX_EPOCHS, help="maximum epochs, for short comparison runs")
     args = parser.parse_args()
 
     torch.manual_seed(config.SEED)  #same data order, augmentation and start weights every run
@@ -29,7 +30,7 @@ def main():
 
     train_set = data.EchoDataset(config.TRAIN_LOCATIONS, augment=True)
     val_set = data.EchoDataset(config.VAL_LOCATIONS)
-    max_epochs = config.MAX_EPOCHS
+    max_epochs = args.epochs
     if args.quick:
         train_set = torch.utils.data.Subset(train_set, range(min(QUICK_PINGS, len(train_set))))
         val_set = torch.utils.data.Subset(val_set, range(min(QUICK_PINGS, len(val_set))))

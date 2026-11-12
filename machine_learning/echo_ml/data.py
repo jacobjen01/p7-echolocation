@@ -12,7 +12,7 @@ import config
 
 #Grid settings stored in every processed file and the export JSON
 GRID_NAMES = [
-    "N_DIRECTIONS", "DIRECTION_MIN_DEG", "DIRECTION_STEP_DEG",
+    "N_DIRECTIONS", "DIRECTION_MIN_DEG", "DIRECTION_STEP_DEG", "BEAMS_PER_ROW", "FACING_DEG",
     "N_RANGE_BINS", "RANGE_MIN_M", "RANGE_MAX_M",
     "SAMPLE_RATE_HZ", "N_MICS", "PING_WINDOW_S", "NOTHING_CLASS",
 ]
@@ -29,7 +29,7 @@ def make_targets(ranges_m, angles_rad):
 
     lower_edge = config.DIRECTION_MIN_DEG - config.DIRECTION_STEP_DEG / 2  #bin = centre +- half a step
     with np.errstate(invalid="ignore"):  #NaN angles are dropped below
-        direction = np.floor((angles_deg - lower_edge) / config.DIRECTION_STEP_DEG)
+        direction = np.floor((angles_deg - lower_edge) % 360 / config.DIRECTION_STEP_DEG)  #% 360: +178 deg is the -180 bin
     usable = np.isfinite(ranges_m) & (direction >= 0) & (direction < config.N_DIRECTIONS)
 
     nearest = np.full((n_pings, config.N_DIRECTIONS), np.inf)  #inf = no return in this bin
@@ -42,7 +42,7 @@ def make_targets(ranges_m, angles_rad):
     target_bin = np.where(in_range, bins, config.NOTHING_CLASS).astype(np.int16)
 
     in_sector = np.abs(DIRECTIONS_DEG) <= config.SECTOR_HALF_WIDTH_DEG  #(64,)
-    mask = in_sector[None, :] & ~(nearest < config.RANGE_MIN_M)  #closer than RANGE_MIN_M is hidden by the direct chirp
+    mask = in_sector[None, :] & ~(nearest < config.BLOCKED_M)  #robot parts / blocked view, and the direct chirp hides it anyway
     return target_bin, mask
 
 
@@ -85,13 +85,22 @@ class EchoDataset(torch.utils.data.Dataset):
         self.mask = np.concatenate(masks)  #(N, 64)
         self.locations = np.array(names)  #(N,)
         self.augment = augment
+        #Previous ping in the same session; the first ping of a session repeats itself.
+        #shortcut: ignores dropped pings, so a gap can make "previous" a few 100 ms older.
+        starts = np.cumsum([0] + [len(t) for t in targets[:-1]])
+        self.previous = np.arange(len(self.images)) - 1
+        self.previous[starts] = starts
 
     def __len__(self):
         return len(self.images)
 
     def __getitem__(self, i):
-        #-> image float32 [1, 64, 512] (1 = channel axis), target_bin int64 [64], mask bool [64]
-        image = torch.from_numpy(self.images[i].astype(np.float32))[None]
+        #-> image float32 [N_PINGS_STACKED, 64, 512] (this ping first, then older ones),
+        #target_bin int64 [64], mask bool [64]. Targets are for this ping.
+        pings = [i]
+        for _ in range(config.N_PINGS_STACKED - 1):
+            pings.append(self.previous[pings[-1]])
+        image = torch.from_numpy(self.images[pings].astype(np.float32))
         if self.augment:
             #Image-level only. Raw-audio augmentation belongs in step 2.
             image = image + config.AUGMENT_GAIN_STD * torch.randn(())  #gain change

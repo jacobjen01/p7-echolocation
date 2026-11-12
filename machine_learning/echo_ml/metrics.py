@@ -12,6 +12,7 @@ def _percent(count, total):
 
 def scan_metrics(range_m, valid, target_bin, mask):
     #Inputs [N, 64]: predicted range (m), valid, target bin, mask. Returns a dict:
+    #found_obstacle_pct (obstacle directions with any reported range: range error alone favours a net that rarely reports),
     #range_error_cm (mean abs error where both give a range), within_5cm_pct, within_10cm_pct,
     #missed_obstacle_pct (obstacle < NEAR_OBSTACLE_M not seen or > MISS_TOO_FAR_M too far),
     #false_alarm_pct (obstacle reported where there is nothing)
@@ -27,6 +28,7 @@ def scan_metrics(range_m, valid, target_bin, mask):
 
     target_nothing = mask & (target_bin == config.NOTHING_CLASS)
     return {
+        "found_obstacle_pct": _percent(both.sum(), has_obstacle.sum()),
         "range_error_cm": float(100.0 * error_m.mean()) if error_m.size else float("nan"),
         "within_5cm_pct": _percent((error_m <= 0.05).sum(), error_m.size),
         "within_10cm_pct": _percent((error_m <= 0.10).sum(), error_m.size),

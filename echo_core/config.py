@@ -5,8 +5,10 @@ import numpy as np
 
 #Image grid
 N_DIRECTIONS = 64  #image rows
-DIRECTION_MIN_DEG = -32.0  #centre of direction 0 (rightmost), deg
-DIRECTION_STEP_DEG = 1.0  #deg, so -32 to +31
+DIRECTION_MIN_DEG = -180.0  #centre of direction 0 (behind), deg
+DIRECTION_STEP_DEG = 5.625  #deg, so -180 to +174.4: all round (cone mode), ahead = direction 32
+FACING_DEG = 90.0  #beams use only mics within this angle; the cone housing hides the rest (test 2026-11-12: 90 best of 60/90/180)
+BEAMS_PER_ROW = 6  #the beam is about 2 deg wide (7 mm waves, 21 cm ring): 6 beams 0.94 deg apart per row, strongest kept
 N_RANGE_BINS = 512  #image columns
 RANGE_MIN_M = 0.15  #closer echoes are buried in the direct chirp, m
 RANGE_MAX_M = 5.0  #m, bins about 9.5 mm wide
@@ -33,3 +35,5 @@ MIC_DELAY_CORRECTION_S = np.zeros(N_MICS)
 #shortcut: one template from one mic. Replace with per-mic templates averaged over many pings.
 CHIRP_TEMPLATE_FILE = "chirp_template.npy"
 DIRECT_SEARCH_S = 0.010  #direct chirp must start within this time of the window start, s
+DIRECT_TEMPLATE_EXTRA_S = 0.001  #per-mic templates: chirp plus this much ringing after it, s
+USB_PACKET_SAMPLES = 384  #a lost AudioMoth USB packet shifts that mic by this many samples (1 ms), unseen by ALSA

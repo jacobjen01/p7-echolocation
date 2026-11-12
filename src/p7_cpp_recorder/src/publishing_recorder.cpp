@@ -1,9 +1,11 @@
 // Streams every AudioMoth in the config over ALSA and publishes one
-// MicRecordings message per block on /recording, with one MicRecording per mic.
+// MicRecordings message per block on /recordings, with one MicRecording per mic.
+// The only recorder in the repo. Start with: ros2 launch p7_interfaces launch_mics.launch.py
 //
-// C++ port of the Python recorders (sounddevice -> ALSA directly).
+// A lost USB packet (384 samples, 1 ms) is not reported by ALSA, so first_sample
+// does not show it. echo_core.frontend.sync_session finds and corrects those jumps.
 //
-// Parameters (see p7_recorder/config/mics.yaml):
+// Parameters (see config/mics.yaml):
 //   mic_ids            list of mic ids; order = order in the published list
 //   mics.<id>.serial   USB serial of the AudioMoth for that id
 //   sample_rate        sample rate in Hz (default 384000)
@@ -105,9 +107,8 @@ public:
       mic_ids = get_parameter("mic_ids").as_string_array();
     } catch (const rclcpp::exceptions::ParameterUninitializedException &) {
       throw std::runtime_error(
-              "Parameter 'mic_ids' not set. Start with 'ros2 run p7_cpp_recorder "
-              "publishing_recorder --ros-args --params-file "
-              "$(ros2 pkg prefix p7_recorder)/share/p7_recorder/config/mics.yaml'");
+              "Parameter 'mic_ids' not set. Start with 'ros2 launch p7_interfaces "
+              "launch_mics.launch.py', which loads config/mics.yaml");
     }
     if (mic_ids.empty()) {
       throw std::runtime_error("Parameter 'mic_ids' is empty");

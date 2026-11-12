@@ -1,30 +1,48 @@
-#Checks of target building, loss and post-processing. Run from machine_learning/: python -m pytest tests
+#Checks of chirp detection, target building, loss and post-processing. Run from machine_learning/: python -m pytest tests
+import importlib
+
 import numpy as np
 import torch
+from echo_core.frontend import TEMPLATE
 
 import config
 from echo_ml import data, model, postprocess
+
+
+def test_find_chirps():
+    #10 Hz chirps with a loud far-wall echo 20 ms before one chirp and one chirp missing (dropped audio)
+    fs = config.SAMPLE_RATE_HZ
+    rng = np.random.default_rng(0)
+    audio = rng.normal(0, 30, (config.N_MICS, 3 * fs))
+    chirps = [round(0.05 * fs + k * 0.1 * fs) + 7 * k for k in range(29) if k != 9]  #7 samples of timer drift per chirp
+    for c in chirps:
+        audio[:, c:c + len(TEMPLATE)] += 3000 * TEMPLATE / np.abs(TEMPLATE).max()
+    echo = chirps[5] - round(0.02 * fs)
+    audio[:, echo:echo + len(TEMPLATE)] += 2000 * TEMPLATE / np.abs(TEMPLATE).max()
+    found = importlib.import_module("1_convert_bags").find_chirps(audio.astype(np.int16))
+    assert len(found) == len(chirps)
+    assert np.all(np.abs(found - chirps) < round(0.002 * fs))  #within 2 ms, before PRE_CHIRP_S runs out
 
 
 def test_make_targets():
     returns = [  #(angle deg, range m) of LiDAR returns in one ping
         (0.2, 2.0),  #direction 0 deg, further away
         (-0.3, 1.0),  #direction 0 deg, nearest: wins
-        (5.0, 0.10),  #closer than RANGE_MIN_M: masked
-        (20.0, np.nan),  #no return: nothing
-        (31.0, 1.0),  #outside the 30 deg sector: masked
-        (-40.0, 1.0),  #outside the image: ignored
+        (5.6, 0.30),  #closer than BLOCKED_M: masked
+        (22.5, np.nan),  #no return: nothing
+        (178.0, 2.0),  #wraps round to the -180 deg bin
     ]
     angles = np.radians([[a for a, _ in returns]])
     ranges = np.array([[r for _, r in returns]])
     target_bin, mask = data.make_targets(ranges, angles)
 
-    direction = {deg: int(deg - config.DIRECTION_MIN_DEG) for deg in (0, 5, 20, 31)}
+    direction = {deg: round((deg - config.DIRECTION_MIN_DEG) / config.DIRECTION_STEP_DEG) for deg in (-180, 0, 5.6, 22.5)}
     assert target_bin.shape == mask.shape == (1, config.N_DIRECTIONS)
     assert target_bin[0, direction[0]] == int((1.0 - config.RANGE_MIN_M) / config.RANGE_BIN_M)
-    assert target_bin[0, direction[20]] == config.NOTHING_CLASS
-    assert mask[0, direction[0]] and mask[0, direction[20]]
-    assert not mask[0, direction[5]] and not mask[0, direction[31]]
+    assert target_bin[0, direction[-180]] == int((2.0 - config.RANGE_MIN_M) / config.RANGE_BIN_M)
+    assert target_bin[0, direction[22.5]] == config.NOTHING_CLASS
+    assert mask[0, direction[0]] and mask[0, direction[22.5]]
+    assert not mask[0, direction[5.6]]
 
 
 def test_loss():

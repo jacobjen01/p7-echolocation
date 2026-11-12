@@ -1,9 +1,10 @@
 #All settings for steps 1-5. Step 3 copies this file into each run folder.
+import math
 import os
 
 #Image grid, defined once in echo_core/config.py so training and robot agree
 from echo_core.config import (
-    DIRECTION_MIN_DEG, DIRECTION_STEP_DEG, N_DIRECTIONS, N_MICS, N_RANGE_BINS,
+    BEAMS_PER_ROW, DIRECTION_MIN_DEG, DIRECTION_STEP_DEG, FACING_DEG, N_DIRECTIONS, N_MICS, N_RANGE_BINS,
     PING_WINDOW_S, RANGE_MAX_M, RANGE_MIN_M, SAMPLE_RATE_HZ,
 )
 
@@ -11,7 +12,7 @@ from echo_core.config import (
 DATA_DIR = os.environ.get("ECHO_DATA_DIR", "/data")  #data root, /data is the Docker mount
 RAW_BAG_DIR = os.path.join(DATA_DIR, "raw_bags")  #ROS 2 bags, input to step 1
 SESSION_DIR = os.path.join(DATA_DIR, "sessions")  #one .h5 per recording, from step 1
-PROCESSED_VERSION = "v1"  #bump when echo_core changes, keeps old data reproducible
+PROCESSED_VERSION = "v5"  #bump when echo_core changes, keeps old data reproducible
 PROCESSED_DIR = os.path.join(DATA_DIR, "processed", PROCESSED_VERSION)  #network inputs, from step 2
 RUNS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runs")  #checkpoints, logs, exports
 
@@ -21,18 +22,22 @@ RANGE_BIN_M = (RANGE_MAX_M - RANGE_MIN_M) / N_RANGE_BINS  #range bin width, m (a
 N_SAMPLES_PER_PING = round(SAMPLE_RATE_HZ * PING_WINDOW_S)  #audio samples per mic per ping (19200)
 
 #Labels
-SECTOR_HALF_WIDTH_DEG = 30.0  #directions outside +-30 deg are masked, the transducer barely reaches them
+SECTOR_HALF_WIDTH_DEG = 180.0  #directions outside are masked. Cone mode hears all round; forward-mode data: 30
+BLOCKED_M = 0.35  #LiDAR return closer than this masks the direction: a robot part (A1: something at 145-155 deg, 7 or 30 cm) blocks the view
 TARGET_SIGMA_BINS = 2.0  #width of the soft target around the true bin, bins (about 2 cm)
-MAX_PAIR_GAP_S = 0.05  #drop pings with no LiDAR scan within this time, s
+MAX_PAIR_GAP_S = 0.06  #drop pings with no LiDAR scan within this time, s. Over half the 10 Hz scan period: chirps sit ~45 ms from a scan
 ASSUMED_TEMPERATURE_C = 20.0  #used when a session has no temperature, deg C
 
 #Split by location, never randomly: pings 0.1 s apart are near-duplicates.
 #Fill in with the location names of the recordings, e.g. ["lab", "corridor"].
-TRAIN_LOCATIONS = []
-VAL_LOCATIONS = []
-TEST_LOCATIONS = []
+#Building A1 (cone, 2026-11-12), standing_still_<series>_<n>: location A1_<series>.
+#Old forward-mode inno split: train room1,2,4,5,mixed, val room6, test room3.
+TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3"]
+VAL_LOCATIONS = ["A1_4"]
+TEST_LOCATIONS = []  #ponytail: no test series yet, record a new place before trusting a final score
 
 #Model
+N_PINGS_STACKED = 4  #input = this ping + the 3 before it (0.3 s at 10 Hz). Noise differs per ping, echoes repeat
 BASE_CHANNELS = 16  #first-stage channels, doubles per stage (16-256), about 1.9 M weights
 N_STAGES = 4  #each halves the image, so 64 and 512 must divide by 2^4
 
@@ -60,5 +65,7 @@ ODOM_TOPIC = "/odom"  #nav_msgs/Odometry
 TF_STATIC_TOPIC = "/tf_static"  #fixed transforms between frames
 ARRAY_FRAME = "mic_array"  #targets are expressed in this frame
 LIDAR_FRAME = "laser"
-CHIRP_DETECT_DB = 25.0  #chirp = matched-filter peak this far above the median, dB (direct chirp is 40-50 dB)
+LIDAR_POSE_IN_ARRAY = (0.004, 0.0, math.pi)  #laser in mic_array (x m, y m, yaw rad), URDF forward mode, used without /tf_static
+CHIRP_DETECT_DB = 20.0  #chirp = matched-filter peak this far above the median, dB (direct chirp 23-29 dB at 10 Hz)
+CHIRP_JITTER_S = 0.005  #search this far around the expected chirp time, s
 PRE_CHIRP_S = 0.002  #ping window starts this long before the direct chirp, s

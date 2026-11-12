@@ -24,7 +24,6 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'audio_plotter = p7_audio_helpers.audio_plotter:main',
             'play = p7_audio_helpers.play:main',
             'live_audio_plotter = p7_audio_helpers.live_audio_plotter:main'
         ],

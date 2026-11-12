@@ -2,7 +2,21 @@
 import numpy as np
 
 from echo_core import config
-from echo_core.frontend import TEMPLATE, ping_to_image, speed_of_sound
+from echo_core.frontend import TEMPLATE, ping_to_image, speed_of_sound, sync_session
+
+
+def test_sync_session():
+    #Drifting mics, lasting 384-sample jumps and side peaks on 15% of pings must come out on the true sample.
+    rng = np.random.default_rng(1)
+    n, jump = 600, config.USB_PACKET_SAMPLES
+    ping = 1800 + rng.integers(-20, 20, n) + 1040 * (rng.random(n) < 0.2)  #window start varies, step 1 sometimes 2.7 ms early
+    offset, drift = rng.integers(-500, 500, config.N_MICS), rng.uniform(-0.05, 0.05, config.N_MICS)
+    jumps = np.stack([np.searchsorted(np.sort(rng.integers(0, n, 2)), np.arange(n), side="right")
+                      * rng.choice([-1, 1]) for _ in range(config.N_MICS)], axis=1)  #two lasting jumps per mic
+    truth = np.round(ping[:, None] + offset + np.arange(n)[:, None] * drift + jump * jumps).astype(int)
+    side = rng.random(truth.shape) < 0.15
+    found = truth + side * rng.choice([-190, -80, -36, 36, 80, 190], truth.shape)
+    assert np.mean(np.abs(sync_session(found) - truth) <= 1) > 0.99
 
 
 def test_point_reflector():
@@ -26,5 +40,5 @@ def test_point_reflector():
     assert image.shape == (config.N_DIRECTIONS, config.N_RANGE_BINS)
     direction, range_bin = np.unravel_index(image.argmax(), image.shape)
     bin_m = (config.RANGE_MAX_M - config.RANGE_MIN_M) / config.N_RANGE_BINS
-    assert abs(config.DIRECTION_MIN_DEG + direction * config.DIRECTION_STEP_DEG - 10.0) <= 1.0
+    assert abs(config.DIRECTION_MIN_DEG + direction * config.DIRECTION_STEP_DEG - 10.0) <= config.DIRECTION_STEP_DEG / 2
     assert abs(config.RANGE_MIN_M + (range_bin + 0.5) * bin_m - 1.5) <= 0.02

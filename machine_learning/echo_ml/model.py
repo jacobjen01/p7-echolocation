@@ -27,14 +27,14 @@ class UNet(nn.Module):
     #encoder output to the matching decoder stage so exact ranges survive the small bottleneck.
     #4 stages: a bottleneck cell sees about 1.4 m of range, enough for a wall and its 2x ghost.
 
-    def __init__(self, base_channels=config.BASE_CHANNELS, n_stages=config.N_STAGES):
+    def __init__(self, base_channels=config.BASE_CHANNELS, n_stages=config.N_STAGES, n_pings=config.N_PINGS_STACKED):
         super().__init__()
         assert config.N_DIRECTIONS % 2**n_stages == 0, "N_DIRECTIONS must be divisible by 2^N_STAGES"
         assert config.N_RANGE_BINS % 2**n_stages == 0, "N_RANGE_BINS must be divisible by 2^N_STAGES"
         channels = [base_channels * 2**i for i in range(n_stages)]  #16, 32, 64, 128
 
         self.encoder = nn.ModuleList()
-        c_in = 1  #input: one echo image
+        c_in = n_pings  #input: one echo image per stacked ping
         for c in channels:
             self.encoder.append(double_conv(c_in, c))
             c_in = c
@@ -48,7 +48,7 @@ class UNet(nn.Module):
         self.nothing_head = nn.Conv2d(base_channels, 1, kernel_size=1)
 
     def forward(self, image):
-        #image [batch, 1, 64, 512] -> logits [batch, 64, 513]
+        #image [batch, N_PINGS_STACKED, 64, 512] -> logits [batch, 64, 513]
         x = image
         skips = []
         for stage in self.encoder:
@@ -109,7 +109,7 @@ def choose_device():
 def save_checkpoint(path, net, epoch, val_metrics):
     #Weights plus what load_run needs to rebuild the network
     torch.save({"model": net.state_dict(), "epoch": epoch, "val_metrics": val_metrics,
-                "base_channels": config.BASE_CHANNELS, "n_stages": config.N_STAGES}, path)
+                "base_channels": config.BASE_CHANNELS, "n_stages": config.N_STAGES, "n_pings": config.N_PINGS_STACKED}, path)
 
 
 def load_run(run_dir=None, device="cpu"):
@@ -120,6 +120,6 @@ def load_run(run_dir=None, device="cpu"):
             raise SystemExit(f"No trained run in {config.RUNS_DIR}. Run 3_train.py first.")
         run_dir = os.path.dirname(runs[-1])
     checkpoint = torch.load(os.path.join(run_dir, "best.pt"), map_location=device)
-    net = UNet(checkpoint["base_channels"], checkpoint["n_stages"]).to(device)
+    net = UNet(checkpoint["base_channels"], checkpoint["n_stages"], checkpoint.get("n_pings", 1)).to(device)  #runs before stacking: 1
     net.load_state_dict(checkpoint["model"])
     return run_dir, net.eval(), checkpoint

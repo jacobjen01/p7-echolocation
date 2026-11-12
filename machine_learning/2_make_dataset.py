@@ -8,7 +8,7 @@ import sys
 
 import h5py
 import numpy as np
-from echo_core.frontend import ping_to_image
+from echo_core.frontend import ping_to_image, session_templates
 
 import config
 from echo_ml import data
@@ -24,9 +24,11 @@ def main():
             if np.isnan(temperature_c):
                 temperature_c = config.ASSUMED_TEMPERATURE_C
             n_pings = len(f["t_chirp"])
+            templates, direct, on_line = session_templates(f["audio"])  #per-mic direct chirps and session-wide sync
+            print(f"{path}: direct chirp on the session line, % of pings per mic: {np.round(on_line).astype(int)}")
             image = np.empty((n_pings, config.N_DIRECTIONS, config.N_RANGE_BINS), dtype=np.float16)
             for i in range(n_pings):  #one ping at a time, a whole session's audio never sits in memory
-                image[i] = ping_to_image(f["audio"][i], temperature_c)
+                image[i] = ping_to_image(f["audio"][i], temperature_c, templates, direct[i])
             target_bin, mask = data.make_targets(f["lidar_ranges"][:], f["lidar_angles"][:])
             location, session = f.attrs["location"], f.attrs["session"]
         #shortcut: no raw-audio augmentation (drop a mic, add recorded noise, speed-of-sound jitter).

@@ -19,7 +19,8 @@ from echo_core.frontend import TEMPLATE, matched_filter
 import config
 
 try:
-    from rosbags.highlevel import AnyReader
+    from rosbags.rosbag2 import Reader
+    from rosbags.typesys import Stores, get_types_from_msg, get_typestore
 except ImportError:
     raise SystemExit("Step 1 needs rosbags: pip install rosbags")
 
@@ -56,8 +57,8 @@ def lidar_to_array(transforms):
     array_root, array_to_root = to_root(config.ARRAY_FRAME)
     lidar_root, lidar_to_root = to_root(config.LIDAR_FRAME)
     if array_root != lidar_root:
-        raise ValueError(f"No /tf_static chain links '{config.LIDAR_FRAME}' and '{config.ARRAY_FRAME}'. "
-                         "Check the frame names in config.py.")
+        print(f"No /tf_static chain links '{config.LIDAR_FRAME}' and '{config.ARRAY_FRAME}', using LIDAR_POSE_IN_ARRAY")
+        return pose_matrix(*config.LIDAR_POSE_IN_ARRAY)
     return np.linalg.inv(array_to_root) @ lidar_to_root
 
 
@@ -90,24 +91,53 @@ def stitch(blocks):
 
 
 def find_chirps(audio):
-    #Sample index of each direct chirp: matched-filter envelope summed over the mics, one peak per burst
+    #Sample index of each direct chirp. Envelope = matched filter summed over the mics.
+    #Far-wall echoes can beat the threshold just before a chirp, so chirps are fitted to the steady chirp timer.
     step = config.SAMPLE_RATE_HZ  #1 s chunks keep the FFT small
     envelope = np.concatenate([
-        np.abs(matched_filter(audio[:, s:s + step + len(TEMPLATE)].astype(np.float64)))[:, :step].sum(axis=0)
+        np.abs(matched_filter(audio[:, s:s + step + len(TEMPLATE)].astype(np.float64)))[:, :step].sum(axis=0).astype(np.float32)
         for s in range(0, audio.shape[1], step)])
-    above = np.flatnonzero(envelope > np.median(envelope) * 10 ** (config.CHIRP_DETECT_DB / 20))
-    first = above[np.diff(above, prepend=-np.inf) > config.N_SAMPLES_PER_PING]  #first crossing of each burst
-    search = round(config.PRE_CHIRP_S * config.SAMPLE_RATE_HZ)
-    return np.array([f + envelope[f:f + search].argmax() for f in first], dtype=int)
+    threshold = np.median(envelope) * 10 ** (config.CHIRP_DETECT_DB / 20)
+    #Chirp period: strongest repeat of the envelope (0.25 ms bins), between one ping window and 2 s
+    bin_ = 96
+    x = envelope[:len(envelope) // bin_ * bin_].reshape(-1, bin_).max(axis=1)
+    repeat = np.fft.irfft(np.abs(np.fft.rfft(x - x.mean(), 2 * len(x))) ** 2)[:len(x)]
+    lo, hi = config.N_SAMPLES_PER_PING // bin_, 2 * config.SAMPLE_RATE_HZ // bin_
+    if len(x) <= hi:
+        return np.array([], dtype=int)  #shortcut: needs more than 2 s of audio
+    first = lo + np.argmax(repeat[lo:hi] >= 0.7 * repeat[lo:hi].max())  #shortest strong repeat, not a multiple of it
+    period = bin_ * (first + np.argmax(repeat[first:first + 20]))  #top of that repeat peak, within 5 ms
+    #Rough chirps: loudest peak per period. Mostly direct chirps, the fit below drops the echoes.
+    rough = np.array([s + np.argmax(envelope[s:s + period]) for s in range(0, len(envelope) - period, period)])
+    w = round(config.CHIRP_JITTER_S * config.SAMPLE_RATE_HZ)
+    offset = (rough[:, None] - rough[None]) % period  #ponytail: n^2, fine for bags of minutes
+    start = rough[np.argmax(((offset < w) | (offset > period - w)).sum(axis=1))]  #in step with the most others
+    for _ in range(20):  #fit chirp = start + k * period, growing out from the start as the period sharpens
+        k = np.round((rough - start) / period)
+        on_line = np.abs(rough - start - k * period) < w
+        period, start = np.polyfit(k[on_line], rough[on_line], 1)
+    chirps = []
+    for k in range(int(np.ceil((w - start) / period)), int((len(envelope) - w - start) // period) + 1):
+        t = round(start + k * period)
+        window = envelope[t - w:t + w]
+        if window.max() > threshold:  #no chirp here: dropped audio
+            #chirp start: first rise above a quarter of the local peak, so a loud near echo after it is not taken
+            chirps.append(t - w + int(np.argmax(window > window.max() / 4)))
+    return np.array(chirps, dtype=int)
 
 
 def convert(bag_dir, location):
     blocks, block_times, temperatures, scans, odom, transforms = [], [], [], [], [], []
-    with AnyReader([Path(bag_dir)]) as reader:  #MCAP bags carry their own message definitions
+    typestore = get_typestore(Stores.ROS2_JAZZY)  #distribution in the repo Dockerfile
+    with Reader(Path(bag_dir)) as reader:
         topics = {config.AUDIO_TOPIC, config.TEMPERATURE_TOPIC, config.SCAN_TOPIC, config.ODOM_TOPIC, config.TF_STATIC_TOPIC}
         connections = [c for c in reader.connections if c.topic in topics]
+        #Own messages (MicRecordings): definition from the bag. Only used topics, other drivers' definitions can be broken.
+        for c in connections:
+            if c.msgtype not in typestore.fielddefs:
+                typestore.register(get_types_from_msg(c.msgdef.data, c.msgtype))
         for connection, _, raw in reader.messages(connections=connections):
-            msg = reader.deserialize(raw, connection.msgtype)
+            msg = typestore.deserialize_cdr(raw, connection.msgtype)
             if connection.topic == config.AUDIO_TOPIC:
                 if [r.mic_id for r in msg.recordings] != config.MIC_IDS:
                     raise ValueError(f"{bag_dir}: mics {[r.mic_id for r in msg.recordings]}, expected {config.MIC_IDS}")
@@ -191,7 +221,10 @@ def main():
     if not bags:
         raise SystemExit(f"No bags found in {config.RAW_BAG_DIR}")
     for bag_dir in bags:
-        convert(bag_dir, args.location)
+        try:
+            convert(bag_dir, args.location)
+        except Exception as e:  #one broken bag must not stop the others
+            print(f"{bag_dir}: skipped, {type(e).__name__}: {e}")
 
 
 if __name__ == "__main__":
