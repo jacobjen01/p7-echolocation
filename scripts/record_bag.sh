@@ -10,6 +10,8 @@ TOPICS=(
   /camera/camera/imu
   /recordings
   /chirp_emitted
+  /temperature
+  /humidity
 )
 OUTPUT_DIR="~/p7-echolocation/rosbags/"          # where bags are stored
 PREFIX="standing_still"
