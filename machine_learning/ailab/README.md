@@ -8,7 +8,7 @@ per GPU, 12 hours. Per user: 8 GPUs. Docs: https://hpc.aau.dk/ai-lab/
 ```bash
 ssh <you>@student.aau.dk@ailab-fe01.srv.aau.dk
 git clone https://github.com/jacobjen01/p7-echolocation.git
-cd p7-echolocation && git checkout machine-learning
+cd p7-echolocation && git checkout ai-lab
 bash machine_learning/ailab/setup.sh     #pip packages into ~/.local, then checks torch sees a GPU
 ```
 
