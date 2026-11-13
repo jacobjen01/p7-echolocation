@@ -45,7 +45,8 @@ BASE_CHANNELS = 16  #first-stage channels, doubles per stage (16-256), about 1.9
 N_STAGES = 4  #each halves the image, so 64 and 512 must divide by 2^4
 
 #Training
-BATCH_SIZE = 32  #pings per weight update
+BATCH_SIZE = 32  #pings per weight update per GPU. torchrun on 4 GPUs: one update sees 4 x 32 pings
+NUM_WORKERS = 8  #DataLoader processes per GPU on Linux, they load and augment pings (AI-LAB: 15 CPUs per GPU). Windows: 0
 LEARNING_RATE = 1e-3  #start step size, falls to 0 along a cosine
 WEIGHT_DECAY = 1e-4  #pulls weights towards 0 against overfitting
 MAX_EPOCHS = 100  #upper limit on passes through the training data

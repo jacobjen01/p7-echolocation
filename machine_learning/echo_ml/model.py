@@ -115,9 +115,9 @@ def choose_device():
     return torch.device("cpu")
 
 
-def save_checkpoint(path, net, epoch, val_metrics):
-    #Weights plus what load_run needs to rebuild the network
-    torch.save({"model": net.state_dict(), "epoch": epoch, "val_metrics": val_metrics,
+def save_checkpoint(path, net, epoch, val_metrics, **extra):
+    #Weights plus what load_run needs to rebuild the network. extra: optimiser state etc. for 3_train.py --resume
+    torch.save({"model": net.state_dict(), "epoch": epoch, "val_metrics": val_metrics, **extra,
                 "base_channels": config.BASE_CHANNELS, "n_stages": config.N_STAGES, "n_pings": config.N_PINGS_STACKED}, path)
 
 

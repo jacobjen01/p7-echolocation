@@ -1,6 +1,7 @@
 #Targets, the processed file format and data loading (steps 2, 3, 4).
 #Processed file, N pings: image float16 [N, 64, 512], target_bin int16 [N, 64]
 #(0-511, or 512 = nothing), mask bool [N, 64]. Attrs: location, session, grid settings.
+import functools
 import glob
 import os
 
@@ -68,11 +69,12 @@ def write_processed(path, image, target_bin, mask, location, session):
 
 
 class EchoDataset(torch.utils.data.Dataset):
-    #All processed pings from the given locations, in memory (about 64 kB per ping).
+    #All processed pings from the given locations. Labels in memory; images (about 64 kB per ping) stay on disk,
+    #memory-mapped: the OS caches them once for all GPU processes, so a big dataset need not fit in each one.
     #A DataLoader groups the pings into batches. augment=True for training only.
 
     def __init__(self, locations, augment=False):
-        images, targets, masks, names, sessions = [], [], [], [], []
+        parts, targets, masks, names, sessions = [], [], [], [], []
         for path in sorted(glob.glob(os.path.join(config.PROCESSED_DIR, "*.h5"))):
             with h5py.File(path, "r") as f:
                 if f.attrs["location"] not in locations:
@@ -81,15 +83,21 @@ class EchoDataset(torch.utils.data.Dataset):
                 if stale:
                     raise ValueError(f"{path} was made with a different {', '.join(stale)} than echo_core/config.py. "
                                      "Run step 2 again or set another PROCESSED_VERSION.")
-                images.append(f["image"][:])
+                offset = f["image"].id.get_offset()  #None if chunked or compressed: write_processed never does that
+                if offset is None:
+                    raise ValueError(f"{path}: image is not stored contiguously, run step 2 again")
+                parts.append(np.memmap(path, dtype=f["image"].dtype, mode="r", offset=offset, shape=f["image"].shape))
                 targets.append(f["target_bin"][:])
                 masks.append(f["mask"][:])
                 names += [f.attrs["location"]] * len(targets[-1])
                 sessions += [f.attrs["session"]] * len(targets[-1])
-        if not images:
+        if not parts:
             raise FileNotFoundError(f"No processed files for {locations} in {config.PROCESSED_DIR}. "
                                     "Run 2_make_dataset.py first, and check the location names in config.py.")
-        self.images = np.concatenate(images)  #(N, 64, 512) float16
+        self.parts = parts  #one memory-mapped (n, 64, 512) float16 array per session file
+        lengths = [len(t) for t in targets]
+        self.part = np.repeat(np.arange(len(parts)), lengths)  #(N,) file of each ping
+        self.local = np.arange(sum(lengths)) - np.repeat(np.cumsum([0] + lengths[:-1]), lengths)  #(N,) ping in its file
         self.target_bin = np.concatenate(targets).astype(np.int64)  #(N, 64)
         self.mask = np.concatenate(masks)  #(N, 64)
         self.locations = np.array(names)  #(N,)
@@ -98,11 +106,16 @@ class EchoDataset(torch.utils.data.Dataset):
         #Previous ping in the same session; the first ping of a session repeats itself.
         #shortcut: ignores dropped pings, so a gap can make "previous" a few 100 ms older.
         starts = np.cumsum([0] + [len(t) for t in targets[:-1]])
-        self.previous = np.arange(len(self.images)) - 1
+        self.previous = np.arange(len(self.target_bin)) - 1
         self.previous[starts] = starts
 
+    @functools.cached_property
+    def images(self):
+        #All images in RAM, (N, 64, 512) float16. For evaluation and the baseline on small sets, not for training.
+        return np.concatenate(self.parts)
+
     def __len__(self):
-        return len(self.images)
+        return len(self.target_bin)
 
     def __getitem__(self, i):
         #-> image float32 [N_PINGS_STACKED, 64, 512] (this ping first, then older ones),
@@ -110,7 +123,7 @@ class EchoDataset(torch.utils.data.Dataset):
         pings = [i]
         for _ in range(config.N_PINGS_STACKED - 1):
             pings.append(self.previous[pings[-1]])
-        image = torch.from_numpy(self.images[pings].astype(np.float32))
+        image = torch.from_numpy(self.parts[self.part[i]][self.local[pings]].astype(np.float32))  #stacked pings share a session
         target_bin, mask = torch.from_numpy(self.target_bin[i]), torch.from_numpy(self.mask[i])
         if self.augment:
             #Image-level only. Raw-audio augmentation belongs in step 2.
