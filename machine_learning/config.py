@@ -34,10 +34,12 @@ ASSUMED_TEMPERATURE_C = 20.0  #used when a session has no temperature, deg C
 #Split by location, never randomly: pings 0.1 s apart are near-duplicates.
 #Fill in with the location names of the recordings, e.g. ["lab", "corridor"].
 #Building A1 (cone, 2026-11-12), standing_still_<series>_<n>: location A1_<series>.
+#my_bags (2026-11-13): with2obstecle, with3obstecle and 10_1 = obstacle_room, movement = movement (robot walking),
+#clutteredRoom = cluttered_room, kept as the never-trained test room.
 #Old forward-mode inno split: train room1,2,4,5,mixed, val room6, test room3.
-TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3"]
-VAL_LOCATIONS = ["A1_4"]
-TEST_LOCATIONS = []  #ponytail: no test series yet, record a new place before trusting a final score
+TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3", "obstacle_room", "movement"]
+VAL_LOCATIONS = ["A1_4"]  #also picks the best epoch, so its score is a bit optimistic
+TEST_LOCATIONS = ["cluttered_room"]
 
 #Model
 N_PINGS_STACKED = 4  #input = this ping + the 3 before it (0.3 s at 10 Hz). Noise differs per ping, echoes repeat
