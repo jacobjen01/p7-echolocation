@@ -27,7 +27,7 @@ class EchoScanNode(Node):
         self.temperature_c = self.declare_parameter("temperature_c", 20.0).value  #until /temperature arrives
         threads = self.declare_parameter("threads", 4).value
         self.scanner = EchoScanner(model_dir, threads)
-        self.get_logger().info(f"model {os.path.abspath(model_dir)}, {threads} threads")
+        self.get_logger().info(f"model {os.path.abspath(model_dir)} on {self.scanner.device}")
         audio_qos = QoSProfile(reliability=ReliabilityPolicy.BEST_EFFORT, history=HistoryPolicy.KEEP_LAST, depth=200)
         self.create_subscription(MicRecordings, "recordings", self.on_audio, audio_qos)
         self.create_subscription(Temperature, "temperature", self.on_temperature, 10)

@@ -3,13 +3,18 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: p7-echolocation:latest
+    image: p7-echolocation-gpu:latest
+    runtime: nvidia  # Jetson GPU (JetPack 7): the echo scan network runs on it
     network_mode: host
     privileged: true
     environment:
       - DISPLAY=${DISPLAY}
       - ROS_DOMAIN_ID=69
       - QT_X11_NO_MITSHM=1
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      # CUDA and cuDNN from the host's JetPack (mounted below); pip has no CUDA 13 builds for the Jetson
+      - LD_LIBRARY_PATH=/usr/local/cuda-13.2/targets/sbsa-linux/lib:/opt/cudnn
       # zenoh dds setup
       #- QT_QPA_PLATFORM=xcb
       #- XAUTHORITY=${XAUTHORITY:-/root/.Xauthority}
@@ -19,7 +24,16 @@ services:
     volumes:
       - /dev/dri/:/dev/dri
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
-      - ../p7-echolocation:/home/p7-echolocation
+      - .:/home/p7-echolocation  # this checkout, whatever its folder is called
+      - /usr/local/cuda-13.2:/usr/local/cuda-13.2:ro
+      - /usr/lib/aarch64-linux-gnu/libcudnn.so.9:/opt/cudnn/libcudnn.so.9:ro
+      - /usr/lib/aarch64-linux-gnu/libcudnn_adv.so.9:/opt/cudnn/libcudnn_adv.so.9:ro
+      - /usr/lib/aarch64-linux-gnu/libcudnn_cnn.so.9:/opt/cudnn/libcudnn_cnn.so.9:ro
+      - /usr/lib/aarch64-linux-gnu/libcudnn_engines_precompiled.so.9:/opt/cudnn/libcudnn_engines_precompiled.so.9:ro
+      - /usr/lib/aarch64-linux-gnu/libcudnn_engines_runtime_compiled.so.9:/opt/cudnn/libcudnn_engines_runtime_compiled.so.9:ro
+      - /usr/lib/aarch64-linux-gnu/libcudnn_graph.so.9:/opt/cudnn/libcudnn_graph.so.9:ro
+      - /usr/lib/aarch64-linux-gnu/libcudnn_heuristic.so.9:/opt/cudnn/libcudnn_heuristic.so.9:ro
+      - /usr/lib/aarch64-linux-gnu/libcudnn_ops.so.9:/opt/cudnn/libcudnn_ops.so.9:ro
       # bind mount (not "devices") so hotplugged USB mics appear in /dev/snd
       - /dev:/dev
       # zenoh dds setup

@@ -91,10 +91,12 @@ RUN apt-get update && apt-get install -y \
 
 RUN pip3 install --no-cache-dir --break-system-packages smbus2
 
-# Echo scan (src/p7_echo_scan): network on the CPU, live view in Foxglove (ws://<jetson ip>:8765)
+# Echo scan (src/p7_echo_scan): network on the GPU (CPU fallback), live view in Foxglove (ws://<jetson ip>:8765)
 RUN apt-get update && apt-get install -y ros-jazzy-foxglove-bridge \
     && rm -rf /var/lib/apt/lists/*
-RUN pip3 install --no-cache-dir --break-system-packages onnxruntime
+# GPU build for JetPack 7 (CUDA 13, SBSA layout); CUDA and cuDNN come from the host, see docker-compose.yml
+RUN pip3 install --no-cache-dir --break-system-packages \
+    --extra-index-url https://pypi.jetson-ai-lab.io/sbsa/cu130/+simple onnxruntime-gpu==1.24.0
 # echo_core (the signal-processing front-end) straight from the mounted repo, so edits need no rebuild
 ENV PYTHONPATH=/home/p7-echolocation
 

@@ -36,9 +36,11 @@ class EchoScanner:
         if stale:  #the image must be made exactly as in training
             raise ValueError(f"model grid differs from echo_core/config.py in {stale}: export a model made with this echo_core")
         options = onnxruntime.SessionOptions()
-        options.intra_op_num_threads = threads
+        options.intra_op_num_threads = threads  #CPU fallback only
+        #GPU if onnxruntime-gpu finds CUDA (Orin: ~8 ms instead of 65-110 ms), else CPU. TF32 off: same numbers as training.
         self.net = onnxruntime.InferenceSession(os.path.join(model_dir, "echo_unet.onnx"), options,
-                                                providers=["CPUExecutionProvider"])
+                                                providers=[("CUDAExecutionProvider", {"use_tf32": 0}), "CPUExecutionProvider"])
+        self.device = self.net.get_providers()[0]
         self.window = round(config.PING_WINDOW_S * FS)
         self.before = round(PRE_CHIRP_S * FS)
         self.buffer = np.zeros((config.N_MICS, round(BUFFER_S * FS)), dtype=np.int16)

@@ -17,7 +17,7 @@ def generate_launch_description():
              parameters=[{'model_dir': LaunchConfiguration('model_dir'), 'threads': LaunchConfiguration('threads')}]),
         #only light topics: raw audio (5 MB/s) and camera images would choke Wi-Fi
         Node(package='foxglove_bridge', executable='foxglove_bridge', name='foxglove_bridge', output='screen',
-             parameters=[{'port': 8765, 'topic_whitelist': ['/echo_scan', '/scan', '/tf', '/tf_static', '/temperature',
+             parameters=[{'port': 8765, 'topic_whitelist': ['/echo_scan', '/scan', '/odom', '/tf', '/tf_static', '/temperature',
                                                             '/humidity', '/joint_states', '/p7_robot_description',
                                                             '/robot_description', '/rosout']}],
              condition=IfCondition(LaunchConfiguration('foxglove'))),
