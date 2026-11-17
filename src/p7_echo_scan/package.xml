@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>p7_echo_scan</name>
+  <version>0.0.0</version>
+  <description>Live echo scan: microphone ring audio -> echo_core image -> U-Net -> LaserScan</description>
+  <maintainer email="jacobjen01@gmail.com">gr762</maintainer>
+  <license>Apache-2.0</license>
+  <depend>rclpy</depend>
+  <depend>p7_interfaces</depend>
+  <depend>sensor_msgs</depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>foxglove_bridge</exec_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

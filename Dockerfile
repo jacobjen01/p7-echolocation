@@ -91,6 +91,13 @@ RUN apt-get update && apt-get install -y \
 
 RUN pip3 install --no-cache-dir --break-system-packages smbus2
 
+# Echo scan (src/p7_echo_scan): network on the CPU, live view in Foxglove (ws://<jetson ip>:8765)
+RUN apt-get update && apt-get install -y ros-jazzy-foxglove-bridge \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip3 install --no-cache-dir --break-system-packages onnxruntime
+# echo_core (the signal-processing front-end) straight from the mounted repo, so edits need no rebuild
+ENV PYTHONPATH=/home/p7-echolocation
+
 
 RUN echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
 RUN echo "source /home/p7-echolocation/install/setup.bash" >> ~/.bashrc
