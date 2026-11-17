@@ -7,3 +7,5 @@ lidar_data/
 data_from_inno/
 /data/
 /*.zip
+ssd_mount/
+test_configs_rosbags/

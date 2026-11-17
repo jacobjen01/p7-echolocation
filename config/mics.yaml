@@ -5,7 +5,7 @@ recorder:                     # must match the node name in super().__init__('re
     block_size: 4096
     deque_size: 40
 
-#    mic_ids: ["mic0", "mic1"]     # order = channel order in the response
+#    mic_ids: ["mic0"]     # order = channel order in the response
     mic_ids: ["mic0", "mic1", "mic2", "mic3", "mic4", "mic5", "mic6"]
 
     mics:
