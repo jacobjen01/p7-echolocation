@@ -115,10 +115,14 @@ class EchoScanner:
         self.found.append(find_direct(head, self.templates))
         self.pings += 1
         if self.pings == FIRST_TEMPLATES or (self.pings > FIRST_TEMPLATES and self.pings % TEMPLATES_EVERY == 0):
-            #per-mic templates from the synced history, then find the history's chirps again with them
+            #per-mic templates from the synced history. The first time, find the history's chirps again with them
+            #(the shared template picks side peaks). Later templates start where the chirps were found, so the
+            #history stays valid: re-finding 100 pings stalled the scans ~1.4 s every 10 s on the Orin.
             heads = np.stack(self.heads)
+            first = self.templates is None
             self.templates = direct_templates(heads, sync_session(np.stack(self.found)))
-            self.found = collections.deque((find_direct(h, self.templates) for h in heads), maxlen=HISTORY)
+            if first:
+                self.found = collections.deque((find_direct(h, self.templates) for h in heads), maxlen=HISTORY)
         return ping
 
     def direct(self):
