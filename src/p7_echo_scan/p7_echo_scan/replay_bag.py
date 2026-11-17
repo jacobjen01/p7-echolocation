@@ -39,7 +39,8 @@ def main():
         scanner.add(first, data, stamp)
         while (chirp := scanner.next_chirp()) is not None:
             start = time.perf_counter()
-            ping, direct = scanner.sync(chirp)
+            ping = scanner.sync(chirp)
+            direct = scanner.direct()
             if direct is None:
                 continue
             ranges, sigma = scanner.scan(ping, direct, 20.0)

@@ -15,6 +15,10 @@ def generate_launch_description():
         DeclareLaunchArgument('foxglove', default_value='true'),
         Node(package='p7_echo_scan', executable='echo_scan', name='echo_scan', output='screen',
              parameters=[{'model_dir': LaunchConfiguration('model_dir'), 'threads': LaunchConfiguration('threads')}]),
+        #only light topics: raw audio (5 MB/s) and camera images would choke Wi-Fi
         Node(package='foxglove_bridge', executable='foxglove_bridge', name='foxglove_bridge', output='screen',
-             parameters=[{'port': 8765}], condition=IfCondition(LaunchConfiguration('foxglove'))),
+             parameters=[{'port': 8765, 'topic_whitelist': ['/echo_scan', '/scan', '/tf', '/tf_static', '/temperature',
+                                                            '/humidity', '/joint_states', '/p7_robot_description',
+                                                            '/robot_description', '/rosout']}],
+             condition=IfCondition(LaunchConfiguration('foxglove'))),
     ])

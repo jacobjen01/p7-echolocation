@@ -20,7 +20,7 @@ PRE_CHIRP_S = 0.002  #ping window starts this long before the chirp
 CHIRP_JITTER_S = 0.005  #search this far around the expected chirp time
 CHIRP_DETECT_DB = 20.0  #chirp = summed matched filter this far above its median
 CHIRP_RATE_HZ = 10.0  #start value, refined from the chirps found
-BUFFER_S = 2.0  #audio kept per mic
+BUFFER_S = 4.0  #audio kept per mic; shifted in 1 s steps, not on every block (copying it costs ~3 ms on the Orin)
 HISTORY = 100  #pings the sync looks back over (offline: the whole session)
 FIRST_TEMPLATES = 30  #pings before the first per-mic templates; no scans before that (training used per-mic templates)
 TEMPLATES_EVERY = 100  #pings between template refreshes
@@ -61,8 +61,8 @@ class EchoScanner:
         pos = first - self.first0
         end = max(p + len(d) for p, d in zip(pos, data))
         shift = end - (self.base + self.buffer.shape[1])
-        if shift > 0:  #keep the newest BUFFER_S
-            shift = min(shift, self.buffer.shape[1])
+        if shift > 0:  #drop the oldest second (or more), keep the rest
+            shift = min(max(shift, FS), self.buffer.shape[1])
             self.buffer[:, :-shift] = self.buffer[:, shift:]
             self.buffer[:, -shift:] = 0
             self.base += shift
@@ -77,19 +77,19 @@ class EchoScanner:
     def next_chirp(self):
         #Stream sample of the next chirp whose whole window has arrived, else None.
         jitter = round(CHIRP_JITTER_S * FS)
-        if self.chirp is not None and self.chirp + self.period - jitter - self.period // 2 < self.base:
+        if self.chirp is not None and self.chirp + self.period - jitter - round(0.01 * FS) < self.base:
             self.chirp = None  #fell behind the buffer: find the chirps again
         if self.chirp is None:  #strongest in the newest 0.2 s
             hi = self.complete - self.window
             lo = hi - 2 * self.period
-            if lo - self.period // 2 < self.base:
+            if lo - round(0.01 * FS) < self.base:
                 return None
         else:
             lo = self.chirp + self.period - jitter
             hi = lo + 2 * jitter
         if self.complete < hi + self.window:
             return None
-        noise = self.period // 2  #the half period before the search counts as noise
+        noise = round(0.01 * FS)  #the 10 ms before the search count as noise
         seg = self.buffer[:, lo - noise - self.base:hi + len(TEMPLATE) - self.base].astype(np.float64)
         envelope = np.abs(matched_filter(seg - seg.mean(axis=1, keepdims=True))).sum(axis=0)[:hi - lo + noise]
         region = envelope[noise:]
@@ -105,7 +105,7 @@ class EchoScanner:
         return start
 
     def sync(self, chirp):
-        #Window of this ping [7, n] and its synced direct-chirp samples [7] (None while warming up)
+        #Window of this ping [7, n]; its direct chirps join the sync history. Every ping must pass here, in order.
         i = chirp - self.before - self.base
         ping = self.buffer[:, i:i + self.window].copy()
         head = ping[:, :HEAD]
@@ -117,9 +117,11 @@ class EchoScanner:
             heads = np.stack(self.heads)
             self.templates = direct_templates(heads, sync_session(np.stack(self.found)))
             self.found = collections.deque((find_direct(h, self.templates) for h in heads), maxlen=HISTORY)
-        if self.templates is None:
-            return ping, None
-        return ping, sync_session(np.stack(self.found))[-1]
+        return ping
+
+    def direct(self):
+        #Synced direct-chirp samples [7] of the newest ping, None while warming up. Only needed for pings that get a scan.
+        return None if self.templates is None else sync_session(np.stack(self.found))[-1]
 
     def scan(self, ping, direct, temperature_c):
         #-> range_m [64] (inf = nothing or unsure), sigma_m [64]

@@ -1,14 +1,18 @@
 #ROS 2 node: /recordings (p7_cpp_recorder) -> /echo_scan (sensor_msgs/LaserScan) in frame mic_array.
 #64 beams from -180 deg in 5.625 deg steps, range inf = nothing or unsure, intensities = sigma (m, uncertainty).
-#Each timer tick handles every new chirp for the sync, but only the newest one gets a scan: if the CPU is slower
-#than the chirps, pings are skipped instead of falling behind.
+#Audio is subscribed best effort: a slow reliable reader makes the recorder wait and its mics overflow (seen on
+#the Jetson). A worker thread does the processing, so receiving never waits for a scan. Every new chirp joins
+#the sync, only the newest gets a scan: if the CPU is slower than the chirps, pings are skipped, not queued.
 import os
+import threading
+import time
 
 import numpy as np
 import rclpy
 from echo_core import config
 from p7_interfaces.msg import MicRecordings
 from rclpy.node import Node
+from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import LaserScan, Temperature
 
 from p7_echo_scan.scanner import EchoScanner
@@ -24,30 +28,37 @@ class EchoScanNode(Node):
         threads = self.declare_parameter("threads", 4).value
         self.scanner = EchoScanner(model_dir, threads)
         self.get_logger().info(f"model {os.path.abspath(model_dir)}, {threads} threads")
-        self.create_subscription(MicRecordings, "recordings", self.on_audio, 100)  #~1 s of blocks while a scan runs
+        audio_qos = QoSProfile(reliability=ReliabilityPolicy.BEST_EFFORT, history=HistoryPolicy.KEEP_LAST, depth=200)
+        self.create_subscription(MicRecordings, "recordings", self.on_audio, audio_qos)
         self.create_subscription(Temperature, "temperature", self.on_temperature, 10)
         self.publisher = self.create_publisher(LaserScan, "echo_scan", 10)
-        self.create_timer(0.05, self.on_timer)
+        self.lock = threading.Lock()  #the audio buffer: written by on_audio, read by the worker
         self.scans = 0
+        threading.Thread(target=self.worker, daemon=True).start()
 
     def on_audio(self, msg):
         stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
-        self.scanner.add([r.first_sample for r in msg.recordings], [r.data for r in msg.recordings], stamp)
+        with self.lock:
+            self.scanner.add([r.first_sample for r in msg.recordings], [r.data for r in msg.recordings], stamp)
 
     def on_temperature(self, msg):
         self.temperature_c = msg.temperature
 
-    def on_timer(self):
-        newest = None
-        while (chirp := self.scanner.next_chirp()) is not None:
-            ping, direct = self.scanner.sync(chirp)
-            newest = (chirp, ping, direct)
-        if newest is None or newest[2] is None:
-            return  #no new ping, or still warming up (first per-mic templates)
-        chirp, ping, direct = newest
-        ranges, sigma = self.scanner.scan(ping, direct, self.temperature_c)
+    def worker(self):
+        while rclpy.ok():
+            newest = None
+            with self.lock:
+                while (chirp := self.scanner.next_chirp()) is not None:
+                    newest = (self.scanner.sync(chirp), self.scanner.chirp_time(chirp))
+            direct = self.scanner.direct() if newest else None
+            if direct is None:
+                time.sleep(0.02)  #no new ping, or still warming up (first per-mic templates)
+                continue
+            self.publish(*newest, self.scanner.scan(newest[0], direct, self.temperature_c))
+
+    def publish(self, ping, t, scan):
+        ranges, sigma = scan
         msg = LaserScan()
-        t = self.scanner.chirp_time(chirp)
         msg.header.stamp.sec, msg.header.stamp.nanosec = int(t), int((t % 1) * 1e9)
         msg.header.frame_id = self.frame_id
         msg.angle_min = float(np.radians(config.DIRECTION_MIN_DEG))
