@@ -26,6 +26,7 @@ setup(
         'console_scripts': [
             'test_spot = p7_spot_communication.test_spot:main',
             'spot_command_forwarder = p7_spot_communication.spot_command_forwarder:main',
+            'spot_odometry = p7_spot_communication.spot_odometry:main',
         ],
     },
 )
