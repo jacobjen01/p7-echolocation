@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Record a 60 s rosbag named standing_still_<room>_<n>, where n auto-increments.
-# Usage: ./record_bag.sh <room_nr> [duration_seconds]
+# Record a rosbag named <mode>_<room>_<n>, where n auto-increments.
+# Usage: ./record_bag.sh <standing|moving> <room_nr> [duration_seconds]
 
 set -euo pipefail
 
@@ -10,20 +10,48 @@ TOPICS=(
   /camera/camera/imu
   /recordings
   /chirp_emitted
+  /camera/camera/accel/imu_info
+  /camera/camera/accel/metadata
+  /camera/camera/accel/sample
+  /camera/camera/gyro/imu_info
+  /camera/camera/gyro/metadata
+  /camera/camera/gyro/sample
+  /parameter_events
+  /rosout
+  /tf_static
+  /tf
+  /temperature
+  /humidity
+  /joint_states
+  /p7_robot_description
 )
-OUTPUT_DIR="~/p7-echolocation/rosbags/"          # where bags are stored
-PREFIX="standing_still"
+# Bags go in a "rosbags" folder next to this script, whoever runs it.
+# (Don't use "~" inside quotes: bash won't expand it.)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OUTPUT_DIR="${SCRIPT_DIR}/data_collection_run_building_A1/"
 # -------------------------------------------------------------------------
 
-if [[ $# -lt 1 ]]; then
-  echo "Usage: $0 <room_nr> [duration_seconds]"
+usage() {
+  echo "Usage: $0 <standing|moving> <room_nr> [duration_seconds]"
+  echo "  e.g. $0 standing 4      -> standing_still_4_<n>"
+  echo "       $0 moving 4 90     -> moving_4_<n>, 90 s"
   exit 1
-fi
+}
 
-ROOM="$1"
-DURATION="${2:-60}"
+[[ $# -lt 2 ]] && usage
 
-# Find the next free recording number for this room
+case "$1" in
+  standing|standing_still|s) PREFIX="standing_still" ;;
+  moving|m)                  PREFIX="moving" ;;
+  *) echo "Unknown mode: '$1'"; usage ;;
+esac
+
+ROOM="$2"
+DURATION="${3:-62}"
+
+mkdir -p "${OUTPUT_DIR}"
+
+# Find the next free recording number for this mode + room
 n=1
 while [[ -e "${OUTPUT_DIR}/${PREFIX}_${ROOM}_${n}" ]]; do
   ((n++))
@@ -33,12 +61,19 @@ BAG_NAME="${OUTPUT_DIR}/${PREFIX}_${ROOM}_${n}"
 
 echo "Recording ${DURATION}s to: ${BAG_NAME}"
 echo "Topics: ${TOPICS[*]}"
+echo "(Ctrl+C stops early and still saves the bag)"
 
-# SIGINT lets rosbag2 close the bag cleanly; timeout exits 124 on expiry
-timeout -s INT "${DURATION}" ros2 bag record -o "${BAG_NAME}" "${TOPICS[@]}" || {
-  code=$?
-  [[ $code -eq 124 ]] || { echo "Recording failed (exit $code)"; exit $code; }
-}
+# --foreground keeps the recorder attached to the terminal so Ctrl+C reaches it.
+# SIGINT lets rosbag2 close the bag cleanly; timeout exits 124 on expiry.
+code=0
+timeout --foreground -s INT "${DURATION}" \
+  ros2 bag record -o "${BAG_NAME}" --topics "${TOPICS[@]}" || code=$?
+
+# 124 = time's up, 130 = stopped with Ctrl+C; both are normal endings
+if [[ $code -ne 0 && $code -ne 124 && $code -ne 130 ]]; then
+  echo "Recording failed (exit $code)"
+  exit $code
+fi
 
 echo "Done. Saved ${BAG_NAME}"
 ros2 bag info "${BAG_NAME}"
