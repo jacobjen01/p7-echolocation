@@ -1,29 +1,36 @@
 #!/usr/bin/env bash
-# Record a 60 s rosbag named standing_still_<room>_<n>, where n auto-increments.
-# Usage: ./record_bag.sh <room_nr> [duration_seconds]
+# Record a rosbag named <prefix>_<room>_<n>, where n auto-increments. Run it inside the container.
+# Usage: ./record_bag.sh <room_nr> [duration_seconds] [prefix]
+#   ./record_bag.sh 3              -> rosbags/standing_still_3_<n>, 60 s
+#   ./record_bag.sh 3 120 moving   -> rosbags/moving_3_<n>, 120 s
+# Bags go to rosbags/ in this repo (git-ignored), wherever the repo is.
 
 set -euo pipefail
 
 # ---- Config -------------------------------------------------------------
 TOPICS=(
-  /scan
-  /camera/camera/imu
-  /recordings
+  /recordings          # the 7 microphones
   /chirp_emitted
-  /temperature
+  /scan                # LiDAR = ground truth
+  /tf_static           # robot model: where the LiDAR sits relative to the mic array (step 1 needs it)
+  /tf                  # odom -> body while moving
+  /odom                # robot motion (Spot odometry)
+  /temperature         # speed of sound
   /humidity
+  /camera/camera/imu
 )
-OUTPUT_DIR="~/p7-echolocation/rosbags/"          # where bags are stored
-PREFIX="standing_still"
+OUTPUT_DIR="$(cd "$(dirname "$0")/.." && pwd)/rosbags"
 # -------------------------------------------------------------------------
 
 if [[ $# -lt 1 ]]; then
-  echo "Usage: $0 <room_nr> [duration_seconds]"
+  echo "Usage: $0 <room_nr> [duration_seconds] [prefix]"
   exit 1
 fi
 
 ROOM="$1"
 DURATION="${2:-60}"
+PREFIX="${3:-standing_still}"
+mkdir -p "${OUTPUT_DIR}"
 
 # Find the next free recording number for this room
 n=1
