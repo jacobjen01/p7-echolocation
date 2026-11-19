@@ -1,5 +1,6 @@
 #ROS 2 node: /echo_scan + TF (odom -> mic_array, e.g. from spot_odometry) -> /echo_map (nav_msgs/OccupancyGrid).
 #Foxglove: add /echo_map in the 3D panel, display frame odom.
+import array
 import math
 
 import numpy as np
@@ -21,7 +22,8 @@ class EchoMapNode(Node):
         size = self.declare_parameter('size_m', 20.0).value
         self.grid = EchoGrid(size, self.declare_parameter('resolution_m', 0.05).value)
         self.tf = Buffer()
-        TransformListener(self.tf, self)
+        #own thread: TF must keep arriving while a scan waits for its pose (same thread: it fell 2.7 s behind)
+        self.tf_listener = TransformListener(self.tf, self, spin_thread=True)
         self.create_subscription(LaserScan, 'echo_scan', self.on_scan, 10)
         self.publisher = self.create_publisher(OccupancyGrid, 'echo_map', 1)
         self.create_timer(self.declare_parameter('publish_period_s', 0.5).value, self.publish)
@@ -48,7 +50,7 @@ class EchoMapNode(Node):
         msg.info.width = msg.info.height = self.grid.n
         msg.info.origin.position.x = msg.info.origin.position.y = self.grid.origin
         msg.info.origin.orientation.w = 1.0
-        msg.data = self.grid.occupancy().ravel().tolist()
+        msg.data = array.array('b', self.grid.occupancy().tobytes())  #a list of 160,000 ints is slow in rclpy
         self.publisher.publish(msg)
 
 
