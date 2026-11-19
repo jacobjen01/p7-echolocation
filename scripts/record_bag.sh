@@ -24,6 +24,8 @@ TOPICS=(
   /humidity
   /joint_states
   /p7_robot_description
+  /temperature
+  /humidity
 )
 # Bags go in a "rosbags" folder next to this script, whoever runs it.
 # (Don't use "~" inside quotes: bash won't expand it.)
