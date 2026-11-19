@@ -1,5 +1,5 @@
 #Everything for the live echo scan in one container: sensors (data-collection launch), echo scan + Foxglove bridge,
-#and Spot's odometry (spot:=false without Spot). One container, so the audio goes through shared memory.
+#Spot's odometry (spot:=false without Spot) and the echo occupancy map (/echo_map). One container, so the audio goes through shared memory.
 #  SPOT_USER=... SPOT_PASSWORD=... ros2 launch p7_echo_scan live.launch.py
 #Pin 33 (speaker trigger) must be an output first, after every Jetson boot: sudo busybox devmem 0x2434040 w 0x4
 import os
@@ -25,4 +25,5 @@ def generate_launch_description():
         include('p7_echo_scan', 'echo_scan.launch.py'),
         Node(package='p7_spot_communication', executable='spot_odometry', name='spot_odometry', output='screen',
              condition=IfCondition(LaunchConfiguration('spot'))),
+        Node(package='p7_echo_scan', executable='echo_map', name='echo_map', output='screen'),  #needs odom -> mic_array
     ])

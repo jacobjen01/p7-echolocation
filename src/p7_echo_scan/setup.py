@@ -22,6 +22,7 @@ setup(
     entry_points={
         'console_scripts': [
             'echo_scan = p7_echo_scan.echo_scan_node:main',
+            'echo_map = p7_echo_scan.echo_map_node:main',
         ],
     },
 )
