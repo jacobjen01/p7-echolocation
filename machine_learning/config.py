@@ -59,6 +59,11 @@ EARLY_STOP_PATIENCE = 10  #stop after this many epochs without a higher val scor
 SEED = 0  #same seed, same run
 AUGMENT_GAIN_STD = 0.5  #random constant added to the log image = gain change, image units
 AUGMENT_NOISE_STD = 0.05  #random noise per pixel, image units
+#Raw-audio augmentation, step 2 (2_make_dataset.py --augment K): K changed copies of each training session
+AUGMENT_MIC_GAIN_STD = 0.35  #per-mic gain, log scale (about +-3 dB): the AudioMoths differ
+AUGMENT_MIC_DROP_P = 0.3  #chance a ping loses one random mic (zeroed), as when mic 2 loses sync
+AUGMENT_SYNC_SAMPLES = 2  #per-mic direct-chirp position jitter, +- samples (1 sample = 1.8 mm of sound)
+AUGMENT_TEMPERATURE_STD_C = 2.0  #temperature error, deg C (speed of sound about +-0.35 %)
 
 #Output and metrics
 SIGMA_REJECT_M = 0.30  #directions with larger uncertainty report no return, m, at 0 m

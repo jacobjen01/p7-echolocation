@@ -80,3 +80,17 @@ def test_postprocess():
     assert torch.isinf(range_m[0, 1])
     assert sigma_m[0, 2] > config.SIGMA_REJECT_M
     assert valid.tolist() == [[True, False, False, True]]
+
+
+def test_augment_ping():
+    #Same shapes, audio changed, sync moved at most AUGMENT_SYNC_SAMPLES, and over many pings some mic is dropped
+    step2 = importlib.import_module("2_make_dataset")
+    rng = np.random.default_rng(0)
+    audio, direct = np.ones((config.N_MICS, 100), np.int16), np.full(config.N_MICS, 50)
+    dropped = 0
+    for _ in range(50):
+        a, d, t = step2.augment_ping(audio, direct, 20.0, rng)
+        assert a.shape == audio.shape and d.shape == direct.shape and not np.allclose(a, audio)
+        assert np.abs(d - direct).max() <= config.AUGMENT_SYNC_SAMPLES and abs(t - 20.0) < 10
+        dropped += (np.abs(a).sum(axis=1) == 0).any()
+    assert 0 < dropped < 50

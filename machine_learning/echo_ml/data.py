@@ -76,6 +76,8 @@ class EchoDataset(torch.utils.data.Dataset):
     def __init__(self, locations, augment=False):
         parts, targets, masks, names, sessions = [], [], [], [], []
         for path in sorted(glob.glob(os.path.join(config.PROCESSED_DIR, "*.h5"))):
+            if "_aug" in os.path.basename(path) and not augment:
+                continue  #raw-audio copies from step 2 --augment: training only, never val or test
             with h5py.File(path, "r") as f:
                 if f.attrs["location"] not in locations:
                     continue
