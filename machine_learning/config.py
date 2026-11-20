@@ -38,8 +38,10 @@ ASSUMED_TEMPERATURE_C = 20.0  #used when a session has no temperature, deg C
 #clutteredRoom = cluttered_room, kept as the never-trained test room.
 #Old forward-mode inno split: train room1,2,4,5,mixed, val room6, test room3.
 #rosbags_2026-11-19: moving/standing_clean<k>obj_<series>_<n> = clean_<series> (with /odom), moving_hallway_4 = hallway.
-TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3", "obstacle_room", "movement", "clean_1", "clean_2", "clean_3"]
-VAL_LOCATIONS = ["A1_4"]  #also picks the best epoch, so its score is a bit optimistic
+#Val must be another room than training: with val A1_4 (same building as A1_1-3) val said 44%, new rooms 20-25%.
+#movement was recorded in the obstacle room, so they stay together.
+TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3", "A1_4", "clean_1", "clean_2", "clean_3"]
+VAL_LOCATIONS = ["obstacle_room", "movement"]  #also picks the best epoch, so its score is a bit optimistic
 TEST_LOCATIONS = ["cluttered_room", "hallway"]
 
 #Model
