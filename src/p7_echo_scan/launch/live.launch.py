@@ -29,5 +29,6 @@ def generate_launch_description():
         #without Spot: odom = robot, so the map works standing still
         Node(package='tf2_ros', executable='static_transform_publisher', name='odom_is_body',
              arguments=['--frame-id', 'odom', '--child-frame-id', 'body'], condition=UnlessCondition(LaunchConfiguration('spot'))),
-        Node(package='p7_echo_scan', executable='echo_map', name='echo_map', output='screen'),  #needs odom -> mic_array
+        Node(package='p7_echo_scan', executable='echo_map', name='echo_map', output='screen',  #needs odom -> mic_array
+             parameters=[{'size_m': 100.0, 'resolution_m': 0.1, 'publish_period_s': 1.0}]),  #1 M cells, ~1 MB/s to Foxglove
     ])
