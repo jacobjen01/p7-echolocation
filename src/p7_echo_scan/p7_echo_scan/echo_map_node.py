@@ -22,8 +22,9 @@ class EchoMapNode(Node):
         size = self.declare_parameter('size_m', 20.0).value
         self.grid = EchoGrid(size, self.declare_parameter('resolution_m', 0.05).value)
         self.tf = Buffer()
-        #own thread: TF must keep arriving while a scan waits for its pose (same thread: it fell 2.7 s behind)
-        self.tf_listener = TransformListener(self.tf, self, spin_thread=True)
+        #own thread and own node (None): TF must keep arriving while a scan waits for its pose. Passing this node
+        #put it in two executors, scans then blocked TF and the buffer fell ~4 s behind: no pose, map frozen
+        self.tf_listener = TransformListener(self.tf, None, spin_thread=True)
         self.create_subscription(LaserScan, 'echo_scan', self.on_scan, 10)
         self.publisher = self.create_publisher(OccupancyGrid, 'echo_map', 1)
         self.create_timer(self.declare_parameter('publish_period_s', 0.5).value, self.publish)
