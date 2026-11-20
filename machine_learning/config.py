@@ -44,7 +44,7 @@ TEST_LOCATIONS = ["cluttered_room", "hallway"]
 
 #Model
 N_PINGS_STACKED = 4  #input = this ping + the 3 before it (0.3 s at 10 Hz). Noise differs per ping, echoes repeat
-BASE_CHANNELS = 16  #first-stage channels, doubles per stage (16-256), about 1.9 M weights
+BASE_CHANNELS = int(os.environ.get("ECHO_BASE_CHANNELS", 16))  #first-stage channels (ECHO_BASE_CHANNELS=32 sbatch ... for a 4x bigger net), doubles per stage (16-256), about 1.9 M weights
 N_STAGES = 4  #each halves the image, so 64 and 512 must divide by 2^4
 
 #Training
