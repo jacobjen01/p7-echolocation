@@ -4,7 +4,7 @@
 #Run on the front-end, from the repo root: bash machine_learning/ailab/setup.sh
 #ls /ceph/container/pytorch/ shows the containers; set SIF to pick another one.
 set -e
-SIF=${SIF:-/ceph/container/pytorch/pytorch_25.04.sif}
+SIF=${SIF:-/ceph/container/pytorch/pytorch_26.10.sif}
 srun --time=00:30:00 --mem=8G --cpus-per-task=2 \
     singularity exec "$SIF" pip install --user h5py rosbags matplotlib pytest -e echo_core
 srun --time=00:10:00 --mem=8G --cpus-per-task=2 --gres=gpu:1 \

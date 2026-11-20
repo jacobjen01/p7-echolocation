@@ -1,9 +1,42 @@
 HERE EVERYTHING LIES WHAT I THINK ABOUT!
 
-Project memory for the echolocation ML work, collected from the Claude Code sessions (last update 2026-11-12).
+Project memory for the echolocation ML work, collected from the Claude Code sessions (last update 2026-11-15).
 Newest state first, history at the bottom.
 
-## Where we stand (2026-11-12)
+## Where we stand (2026-11-15): first honest test, in a cluttered room
+
+- Run `runs/20261115-201348` (committed: best.pt, log, metrics, top view): trained on A1_1-3 + obstacle_room +
+  movement (35,970 pings, 12 epochs, best epoch 2 picked on A1_4). Test = cluttered_room, never trained on.
+
+  | | A1-only run (v6) | A1 + my_bags | threshold baseline |
+  |---|---|---|---|
+  | A1_4 score (validation) | 35.2% | **42.2%** | 13.7% |
+  | A1_4 range error | 31 cm | **14 cm** | |
+  | A1_4 hit 3-4 m | 26% | **33%** | |
+  | **cluttered_room score (test)** | 18.5% | **18.5%** | 7.2% |
+  | cluttered range error | 62 cm | **45 cm** | 100 cm |
+  | cluttered within 5 cm | 24% | **32%** | 5% |
+  | cluttered found obstacles | **53%** | 42% | |
+  | cluttered missed near (< 1 m) | **66%** | 76% | 100% |
+  | cluttered hit 0-1 / 1-2 / 2-3 / 3-5 m | 29 / 30 / 7 / ~0% | 21 / 32 / 8 / ~0% | |
+
+- The new data helps a lot in A1-like rooms. In the cluttered room both runs score the same (the 18.5% match is a
+  coincidence, 5th digit differs): the new run is more precise when it reports, but reports less.
+- Why the cluttered room is hard: 32% of its obstacle directions are within 1 m (A1_4: 10%), 77% within 2 m, and
+  they are furniture, not flat walls. Near hits fall from 90% (A1) to 21-29%. The top view shows the net still
+  tracing wall-like edges but missing scattered near clutter: it learned a wall prior. The obstacle room (2-3
+  objects in a clean rectangle) is not enough clutter. The LiDAR's one plane often hits a thin leg while the sound
+  reflects off tabletops and seats, so labels and echoes disagree more in clutter.
+- Suspicion to test: per-mic direct templates average each mic's first ~6 ms, so when standing still, static
+  echoes from objects closer than ~1 m end up in the template and are subtracted from every ping (note in
+  echo_core direct_templates). Near walls in A1 were still hit 90%, so not the whole story, but clutter at
+  0.3-1 m may suffer. Test: templates from the movement bags, re-score cluttered_room.
+- Sync works while moving: movement bags 93-100% of pings on the line per mic. One test bag, clutteredRoom_3,
+  has mic 1 at 0% (scored lowest, 12%, but too short to explain the gap).
+- Next: (1) record 2-3 more cluttered rooms, train on some, keep cluttered_room as test; (2) put a cluttered room
+  in validation, an empty A1 room picks the best epoch now (it chose epoch 2); (3) the template test above.
+
+## Earlier state (2026-11-12): A1 only
 
 - The network works: it finds walls by direction from sound alone. Rotating its predictions by 22.5/90/180 deg
   raises the range error from ~25 cm to 61/117/190 cm, so the direction information is real.
@@ -116,7 +149,16 @@ Newest state first, history at the bottom.
 - A1 dataset: 49 standing bags `standing_still_<series>_<n>`, ~60 s each, ~600 pings each, all 100% sync.
   Location A1_<series>: train A1_1-3 (24,753 pings, 41 positions), val A1_4 (4,801 pings, 8 positions).
   Rotation augmentation turns each position into up to 64 headings.
-- Step 1 must be run per series with `--location A1_<series>`, or the locations are lost.
+- my_bags dataset (recorded 2026-11-13, in data/my_bags): 30 bags, ~10 Hz chirps, /scan and /tf_static, NO /odom
+  (only the camera IMU), new /chirp_emitted trigger topic (useful for the live node).
+  - obstacle_room = with2obstecle 1-9 + with3obstecle 1-4 + standing_still_10_1: 14 bags, ~8,200 pings, train.
+  - movement = movement 1-6: robot walking, ~3,000 pings, train. Its LiDAR shows the obstacle room (or one like it).
+  - cluttered_room = clutteredRoom 1-10: ~5,400 pings, TEST, never trained on.
+- Split rule: by room, never by recording, or the test score looks better than it is.
+- Step 1 must be run per series with `--location A1_<series>` (my_bags: `--location obstacle_room` etc.), or the
+  locations are lost.
+- Step 2 runs one process per physical core (8): 79 sessions in 13 min instead of ~42, output identical. It is
+  memory-bandwidth bound (the beamforming gathers); the GPU front-end planned for the Orin is the real speed-up.
 - CUDA PC (RTX 2080, from 2026-11-12): Python 3.11.9 (3.11.18 has no Windows installer), PyTorch 2.6 + cu124,
   venv in machine_learning/.venv, data in d:\GitHub\p7-echolocation\data (git-ignored).
 
@@ -124,9 +166,9 @@ Newest state first, history at the bottom.
   $env:ECHO_DATA_DIR = "d:\GitHub\p7-echolocation\data"
   cd d:\GitHub\p7-echolocation\machine_learning
   .\.venv\Scripts\python.exe 1_convert_bags.py <bags of series s> --location A1_<s>   # ~4 min per series
-  .\.venv\Scripts\python.exe 2_make_dataset.py                                       # ~27 min
-  .\.venv\Scripts\python.exe 3_train.py                                              # ~2.5 min per epoch
-  .\.venv\Scripts\python.exe 4_evaluate.py runs\<run> --locations A1_4               # metrics + top view
+  .\.venv\Scripts\python.exe 2_make_dataset.py                                       # ~13 min, 8 processes
+  .\.venv\Scripts\python.exe 3_train.py                                              # ~3.3 min per epoch (36k pings)
+  .\.venv\Scripts\python.exe 4_evaluate.py runs\<run>                                # TEST_LOCATIONS, metrics + top view
   ```
 
 ## Code conventions
@@ -151,5 +193,7 @@ Newest state first, history at the bottom.
 - 2026-11-12: v5 (committed e2d3726): rotation augmentation, wrap-round convolutions, distance-aware label sigma,
   "nothing" = P > 0.5, best epoch by score_pct, BLOCKED_M 0.35. First CUDA run 20261112-164621: score 35.5%.
 - 2026-11-12: v6: LiDAR-blind directions masked. Run 20261112-184800: 4-5 m hits 4% -> 13%.
+- 2026-11-15: my_bags added (obstacle room, movement, cluttered room). Step 2 parallelised. Run 20261115-201348:
+  A1_4 42.2%, first honest test on cluttered_room 18.5% (same as the A1-only run).
 - Old data on the previous PC: inno bags in C:\Users\thor2\echo_data (17,401 pings, forward speaker), test bags in
   C:\Users\thor2\echo_test and echo_test10.

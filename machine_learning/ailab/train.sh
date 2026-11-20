@@ -11,6 +11,6 @@
 #SBATCH --mem=96G
 #SBATCH --time=12:00:00
 #SBATCH --output=%x_%j.out
-SIF=${SIF:-/ceph/container/pytorch/pytorch_25.04.sif}
+SIF=${SIF:-/ceph/container/pytorch/pytorch_26.10.sif}
 export ECHO_DATA_DIR=${ECHO_DATA_DIR:-$HOME/echo_data}
 srun singularity exec --nv "$SIF" python -m torch.distributed.run --standalone --nproc_per_node=4 3_train.py "$@"

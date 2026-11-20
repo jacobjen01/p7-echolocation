@@ -40,10 +40,11 @@ def beam_angles():
 
 
 @functools.lru_cache(maxsize=1)
-def facing_mics():
-    #-> bool [7, beams, 1]: mic within FACING_DEG of the beam. The cone housing hides the other mics (only bent sound reaches them).
+def facing_beams():
+    #-> per mic: indices of the beams within FACING_DEG of it. The cone housing hides the other mics (only bent sound reaches them).
     mic_angles = np.arctan2(config.MIC_POSITIONS_M[:, 1], config.MIC_POSITIONS_M[:, 0])
-    return (np.cos(beam_angles()[None, :] - mic_angles[:, None]) > np.cos(np.radians(config.FACING_DEG)))[:, :, None]
+    facing = np.cos(beam_angles()[None, :] - mic_angles[:, None]) > np.cos(np.radians(config.FACING_DEG))
+    return [np.flatnonzero(f) for f in facing]
 
 
 @functools.lru_cache(maxsize=8)  #the same few temperatures repeat, compute each once
@@ -158,7 +159,10 @@ def ping_to_image(audio, temperature_c, templates=None, direct=None):
 
     sample = direct[:, None, None] + echo_delays(round(temperature_c, 1))  #(7, beams, 512)
     sample = np.minimum(sample, x.shape[1] - 1)  #beyond the window: cannot happen with 50 ms and 5 m
-    beam = (signal[np.arange(config.N_MICS)[:, None, None], sample] * facing_mics()).sum(axis=0)  #(beams, 512), complex
+    signal = signal.astype(np.complex64)  #single precision: the gather is memory-bound, 2x faster, error ~1e-7
+    beam = np.zeros(sample.shape[1:], np.complex64)  #(beams, 512)
+    for mic, beams in enumerate(facing_beams()):  #only the facing mics: same sum, half the reads (Orin: 29 -> 6 ms)
+        beam[beams] += signal[mic, sample[mic, beams]]
 
     strength = np.abs(beam).reshape(config.N_DIRECTIONS, config.BEAMS_PER_ROW, -1).max(axis=1) * RANGES_M**2  #strongest beam per row, undo spreading
     return np.log(strength / (np.median(strength) + 1e-12) + 1e-12).astype(np.float32)  #1e-12 avoids log(0)

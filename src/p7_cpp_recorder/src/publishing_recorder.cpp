@@ -5,6 +5,11 @@
 // A lost USB packet (384 samples, 1 ms) is not reported by ALSA, so first_sample
 // does not show it. echo_core.frontend.sync_session finds and corrects those jumps.
 //
+// Capture and publishing run on separate threads. publish() can block (a slow
+// RELIABLE subscriber makes Fast DDS wait up to 100 ms); if that happened in the
+// capture loop the mics overflowed and never caught up (seen on the Jetson,
+// 2026-11-17). Now a slow subscriber only costs dropped rounds, never audio.
+//
 // Parameters (see config/mics.yaml):
 //   mic_ids            list of mic ids; order = order in the published list
 //   mics.<id>.serial   USB serial of the AudioMoth for that id
@@ -16,11 +21,14 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <condition_variable>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -156,6 +164,7 @@ public:
     // (the Python version got this from sounddevice's audio thread)
     running_ = true;
     capture_thread_ = std::thread(&PublishingRecorder::capture_loop, this);
+    publish_thread_ = std::thread(&PublishingRecorder::publish_loop, this);
 
     RCLCPP_INFO(get_logger(), "Streaming %zu AudioMoth(s)...", mics_.size());
   }
@@ -166,8 +175,12 @@ public:
     // sees the flag quickly. ALSA handles are not thread-safe, so close only
     // after the thread has exited.
     running_ = false;
+    queue_cv_.notify_all();
     if (capture_thread_.joinable()) {
       capture_thread_.join();
+    }
+    if (publish_thread_.joinable()) {
+      publish_thread_.join();
     }
     close_devices();
   }
@@ -313,6 +326,33 @@ private:
         continue;
       }
 
+      // Hand the round to the publish thread; never wait for ROS here
+      {
+        std::lock_guard<std::mutex> lock(queue_mutex_);
+        if (queue_.size() >= MAX_QUEUED_ROUNDS) {
+          queue_.pop_front();  // publishing is ~1 s behind: drop the oldest round, keep capturing
+          RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+            "publishing is behind (slow subscriber?), dropping rounds");
+        }
+        queue_.push_back(std::move(msg));
+      }
+      queue_cv_.notify_one();
+    }
+  }
+
+  void publish_loop()
+  {
+    while (true) {
+      std::unique_ptr<MicRecordings> msg;
+      {
+        std::unique_lock<std::mutex> lock(queue_mutex_);
+        queue_cv_.wait(lock, [this] {return !queue_.empty() || !running_;});
+        if (queue_.empty()) {
+          return;  // stopping, nothing left
+        }
+        msg = std::move(queue_.front());
+        queue_.pop_front();
+      }
       try {
         record_pub_->publish(std::move(msg));
       } catch (const std::exception & e) {
@@ -320,7 +360,7 @@ private:
         if (rclcpp::ok()) {
           RCLCPP_ERROR(get_logger(), "publish failed: %s", e.what());
         }
-        break;
+        return;
       }
     }
   }
@@ -333,6 +373,11 @@ private:
 
   std::atomic<bool> running_{false};
   std::thread capture_thread_;
+  std::thread publish_thread_;
+  static constexpr size_t MAX_QUEUED_ROUNDS = 94;  // ~1 s of rounds at 384 kHz / 4096
+  std::deque<std::unique_ptr<MicRecordings>> queue_;
+  std::mutex queue_mutex_;
+  std::condition_variable queue_cv_;
 };
 
 
