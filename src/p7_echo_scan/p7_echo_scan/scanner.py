@@ -5,6 +5,7 @@
 #6. U-Net (ONNX) on the last N_PINGS_STACKED images, 7. probabilities -> range + sigma (as echo_ml/postprocess.py).
 #No ROS here, so a bag can be replayed through it for testing (replay_bag.py).
 import collections
+import hashlib
 import json
 import os
 
@@ -37,9 +38,16 @@ class EchoScanner:
             raise ValueError(f"model grid differs from echo_core/config.py in {stale}: export a model made with this echo_core")
         options = onnxruntime.SessionOptions()
         options.intra_op_num_threads = threads  #CPU fallback only
-        #GPU if onnxruntime-gpu finds CUDA (Orin: ~8 ms instead of 65-110 ms), else CPU. TF32 off: same numbers as training.
-        self.net = onnxruntime.InferenceSession(os.path.join(model_dir, "echo_unet.onnx"), options,
-                                                providers=[("CUDAExecutionProvider", {"use_tf32": 0}), "CPUExecutionProvider"])
+        #TensorRT if onnxruntime finds it (Orin, 64-ch net: 29 ms instead of 55 ms on CUDA), else CUDA, else CPU.
+        #fp32 with TF32 off (NVIDIA_TF32_OVERRIDE also covers the TensorRT build): same numbers as training.
+        #The first start per model builds the TensorRT engine (~40 s) into model_dir/trt_cache_<model hash>.
+        os.environ["NVIDIA_TF32_OVERRIDE"] = "0"
+        onnx_path = os.path.join(model_dir, "echo_unet.onnx")
+        with open(onnx_path, "rb") as f:
+            cache = os.path.join(model_dir, "trt_cache_" + hashlib.md5(f.read()).hexdigest()[:12])
+        trt = {"trt_fp16_enable": False, "trt_engine_cache_enable": True, "trt_engine_cache_path": cache}
+        self.net = onnxruntime.InferenceSession(onnx_path, options, providers=[
+            ("TensorrtExecutionProvider", trt), ("CUDAExecutionProvider", {"use_tf32": 0}), "CPUExecutionProvider"])
         self.device = self.net.get_providers()[0]
         self.window = round(config.PING_WINDOW_S * FS)
         self.before = round(PRE_CHIRP_S * FS)

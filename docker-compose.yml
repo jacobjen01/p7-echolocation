@@ -14,7 +14,7 @@ services:
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=all
       # CUDA and cuDNN from the host's JetPack (mounted below); pip has no CUDA 13 builds for the Jetson
-      - LD_LIBRARY_PATH=/usr/local/cuda-13.2/targets/sbsa-linux/lib:/opt/cudnn
+      - LD_LIBRARY_PATH=/usr/local/cuda-13.2/targets/sbsa-linux/lib:/opt/cudnn:/opt/tensorrt
       # zenoh dds setup
       #- QT_QPA_PLATFORM=xcb
       #- XAUTHORITY=${XAUTHORITY:-/root/.Xauthority}
@@ -32,6 +32,11 @@ services:
       - /usr/lib/aarch64-linux-gnu/libcudnn_engines_precompiled.so.9:/opt/cudnn/libcudnn_engines_precompiled.so.9:ro
       - /usr/lib/aarch64-linux-gnu/libcudnn_engines_runtime_compiled.so.9:/opt/cudnn/libcudnn_engines_runtime_compiled.so.9:ro
       - /usr/lib/aarch64-linux-gnu/libcudnn_graph.so.9:/opt/cudnn/libcudnn_graph.so.9:ro
+      #TensorRT for onnxruntime TensorrtExecutionProvider (Orin sm87 uses the sm86 builder resource)
+      - /usr/lib/aarch64-linux-gnu/libnvinfer.so.10:/opt/tensorrt/libnvinfer.so.10:ro
+      - /usr/lib/aarch64-linux-gnu/libnvinfer_plugin.so.10:/opt/tensorrt/libnvinfer_plugin.so.10:ro
+      - /usr/lib/aarch64-linux-gnu/libnvonnxparser.so.10:/opt/tensorrt/libnvonnxparser.so.10:ro
+      - /usr/lib/aarch64-linux-gnu/libnvinfer_builder_resource_sm86.so.10.16.2:/opt/tensorrt/libnvinfer_builder_resource_sm86.so.10.16.2:ro
       - /usr/lib/aarch64-linux-gnu/libcudnn_heuristic.so.9:/opt/cudnn/libcudnn_heuristic.so.9:ro
       - /usr/lib/aarch64-linux-gnu/libcudnn_ops.so.9:/opt/cudnn/libcudnn_ops.so.9:ro
       # bind mount (not "devices") so hotplugged USB mics appear in /dev/snd
