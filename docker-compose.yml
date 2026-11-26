@@ -28,7 +28,7 @@ services:
       #- ./cyclonedds.xml:/cyclonedds.xml:ro
       #- .:/home/moon_rover
 #    user: "1000:1000"
-    container_name: p7-echolocation
+    container_name: p7-echolocation-jensen
 
     stdin_open: true  
     tty: true
