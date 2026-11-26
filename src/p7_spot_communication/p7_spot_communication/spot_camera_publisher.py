@@ -1,11 +1,14 @@
 """Grab a low-resolution JPEG from each of Spot's cameras at a fixed rate and
 publish it as sensor_msgs/CompressedImage on /spot/camera/<source>/compressed.
 
-The JPEG bytes from Spot are passed straight through (no decoding), so this is
-cheap on CPU and small in rosbags. View with e.g.
+Spot's image service doesn't support resize_ratio on all firmware, so images are
+fetched at full resolution and downscaled + re-encoded here with OpenCV.
+View with e.g.
     ros2 run rqt_image_view rqt_image_view
 """
 
+import cv2
+import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.time import Time
@@ -42,8 +45,8 @@ class SpotCameraPublisher(Node):
         hostname = self.get_parameter('hostname').value
         self.sources = list(self.get_parameter('sources').value)
         period = self.get_parameter('period_sec').value
-        resize_ratio = self.get_parameter('resize_ratio').value
-        quality = self.get_parameter('jpeg_quality').value
+        self.resize_ratio = self.get_parameter('resize_ratio').value
+        self.quality = int(self.get_parameter('jpeg_quality').value)
 
         # Connect to Spot. Reading images needs no lease and no power-on.
         sdk = bosdyn.client.create_standard_sdk('SpotCameraPublisher')
@@ -67,9 +70,8 @@ class SpotCameraPublisher(Node):
         self.requests = [
             build_image_request(
                 source,
-                quality_percent=quality,
+                quality_percent=90,
                 image_format=image_pb2.Image.FORMAT_JPEG,
-                resize_ratio=resize_ratio,
             )
             for source in self.sources
         ]
@@ -83,7 +85,7 @@ class SpotCameraPublisher(Node):
         self.create_timer(period, self.capture)
         self.get_logger().info(
             f'Publishing {len(self.sources)} cameras every {period}s '
-            f'(resize {resize_ratio}, JPEG quality {quality})')
+            f'(resize {self.resize_ratio}, JPEG quality {self.quality})')
 
     def robot_to_ros_time(self, robot_ts):
         """Convert a robot-clock protobuf Timestamp to local ROS time."""
@@ -94,6 +96,17 @@ class SpotCameraPublisher(Node):
             return Time(nanoseconds=nsec).to_msg()
         except Exception:
             return self.get_clock().now().to_msg()
+
+    def shrink(self, jpeg_bytes):
+        """Decode, downscale and re-encode a JPEG. Returns None on failure."""
+        img = cv2.imdecode(np.frombuffer(jpeg_bytes, np.uint8), cv2.IMREAD_UNCHANGED)
+        if img is None:
+            return None
+        if self.resize_ratio != 1.0:
+            img = cv2.resize(img, None, fx=self.resize_ratio, fy=self.resize_ratio,
+                             interpolation=cv2.INTER_AREA)
+        ok, buf = cv2.imencode('.jpg', img, [cv2.IMWRITE_JPEG_QUALITY, self.quality])
+        return buf.tobytes() if ok else None
 
     def capture(self):
         try:
@@ -110,11 +123,17 @@ class SpotCameraPublisher(Node):
                     f'{source}: status {resp.status}', throttle_duration_sec=5.0)
                 continue
 
+            data = self.shrink(resp.shot.image.data)
+            if data is None:
+                self.get_logger().warn(f'{source}: could not decode image',
+                                       throttle_duration_sec=5.0)
+                continue
+
             msg = CompressedImage()
             msg.header.stamp = self.robot_to_ros_time(resp.shot.acquisition_time)
             msg.header.frame_id = resp.shot.frame_name_image_sensor or source
             msg.format = 'jpeg'
-            msg.data = resp.shot.image.data
+            msg.data = data
             self.pubs[source].publish(msg)
 
 
