@@ -1,0 +1,84 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 1
+      Plane Cell Count: 20
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Show Names: false
+      Marker Scale: 0.3
+    - Class: rviz_default_plugins/Odometry
+      Name: Spot odometry
+      Enabled: true
+      Topic:
+        Value: /odom
+      Keep: 200
+      Shape:
+        Value: Axes
+    - Class: rviz_default_plugins/Image
+      Name: frontleft
+      Enabled: true
+      Topic:
+        Value: /spot/camera/frontleft_fisheye_image/compressed
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Normalize Range: true
+    - Class: rviz_default_plugins/Image
+      Name: frontright
+      Enabled: true
+      Topic:
+        Value: /spot/camera/frontright_fisheye_image/compressed
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Normalize Range: true
+    - Class: rviz_default_plugins/Image
+      Name: left
+      Enabled: true
+      Topic:
+        Value: /spot/camera/left_fisheye_image/compressed
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Normalize Range: true
+    - Class: rviz_default_plugins/Image
+      Name: right
+      Enabled: true
+      Topic:
+        Value: /spot/camera/right_fisheye_image/compressed
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Normalize Range: true
+    - Class: rviz_default_plugins/Image
+      Name: back
+      Enabled: true
+      Topic:
+        Value: /spot/camera/back_fisheye_image/compressed
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+      Normalize Range: true
+  Global Options:
+    Fixed Frame: odom
+    Background Color: 48; 48; 48
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 6.0
+      Focal Point: {X: 0, Y: 0, Z: 0}
+      Pitch: 0.8
+      Yaw: 3.6
