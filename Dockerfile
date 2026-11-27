@@ -31,6 +31,7 @@ RUN apt-get update && apt-get install -y \
     vim \
     ros-jazzy-rqt* \
     ros-jazzy-example-interfaces \
+    ros-jazzy-compressed-image-transport \
     python3-pip \
     python3-venv \
     usbutils \

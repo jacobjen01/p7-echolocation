@@ -10,6 +10,10 @@ services:
       - DISPLAY=${DISPLAY}
       - ROS_DOMAIN_ID=69
       - QT_X11_NO_MITSHM=1
+      # Force DDS over UDP: root-owned shared-memory segments in the shared
+      # /dev/shm can't be read by host (non-root) ROS tools like rviz2,
+      # so data was silently dropped between container and host.
+      - FASTDDS_BUILTIN_TRANSPORTS=UDPv4
       # zenoh dds setup
       #- QT_QPA_PLATFORM=xcb
       #- XAUTHORITY=${XAUTHORITY:-/root/.Xauthority}
