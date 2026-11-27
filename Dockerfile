@@ -93,27 +93,38 @@ RUN apt-get update && apt-get install -y \
 RUN pip3 install --no-cache-dir --break-system-packages smbus2
 
 # SLAM Gmapping
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        libncurses-dev \
-        ros-jazzy-tf2-geometry-msgs \
-        ros-jazzy-laser-geometry \
-        ros-jazzy-nav2-map-server \
-    && git clone https://github.com/zacSuo/ros2_gmapping.git /opt/slam_ws/src/gmapping \
-    && cd /opt/slam_ws && source /opt/ros/jazzy/setup.bash \
-    && rosdep update \
-    && rosdep install --from-paths src --ignore-src -y --skip-keys="ncurses" \
-    && colcon build --packages-select openslam_gmapping slam_gmapping \
-        --cmake-args -DCMAKE_BUILD_TYPE=Release \
-    && rm -rf /var/lib/apt/lists/*
+# RUN apt-get update && apt-get install -y --no-install-recommends \
+#         libncurses-dev \
+#         ros-jazzy-tf2-geometry-msgs \
+#         ros-jazzy-laser-geometry \
+#         ros-jazzy-nav2-map-server \
+#     && git clone https://github.com/zacSuo/ros2_gmapping.git /opt/slam_ws/src/gmapping \
+#     && cd /opt/slam_ws && source /opt/ros/jazzy/setup.bash \
+#     && rosdep update \
+#     && rosdep install --from-paths src --ignore-src -y --skip-keys="ncurses" \
+#     && colcon build --packages-select openslam_gmapping slam_gmapping \
+#         --cmake-args -DCMAKE_BUILD_TYPE=Release \
+#     && rm -rf /var/lib/apt/lists/*
 
-RUN pip3 install --no-cache-dir --break-system-packages smbus2
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ros-jazzy-slam-toolbox \
+        ros-jazzy-robot-localization \
+        ros-jazzy-pointcloud-to-laserscan \
+        ros-jazzy-nav2-map-server \
+    && rm -rf /var/lib/apt/lists/*
 
 # Echo scan (src/p7_echo_scan): network on the GPU (CPU fallback), live view in Foxglove (ws://<jetson ip>:8765)
 RUN apt-get update && apt-get install -y ros-jazzy-foxglove-bridge \
     && rm -rf /var/lib/apt/lists/*
 # GPU build for JetPack 7 (CUDA 13, SBSA layout); CUDA and cuDNN come from the host, see docker-compose.yml
-RUN pip3 install --no-cache-dir --break-system-packages \
-    --extra-index-url https://pypi.jetson-ai-lab.io/sbsa/cu130/+simple onnxruntime-gpu==1.24.0
+RUN if [ "$(uname -m)" = "aarch64" ]; then \
+        pip3 install --no-cache-dir --break-system-packages \
+            --extra-index-url https://pypi.jetson-ai-lab.io/sbsa/cu130/+simple \
+            onnxruntime-gpu==1.24.0; \
+    else \
+        pip3 install --no-cache-dir --break-system-packages onnxruntime; \
+    fi
 # echo_core (the signal-processing front-end) straight from the mounted repo, so edits need no rebuild
 ENV PYTHONPATH=/home/p7-echolocation
 
