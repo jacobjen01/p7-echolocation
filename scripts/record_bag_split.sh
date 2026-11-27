@@ -25,6 +25,12 @@ TOPICS=(
   /humidity
   /joint_states
   /p7_robot_description
+  /spot/camera/back_fisheye_image/compressed
+  /spot/camera/frontleft_fisheye_image/compressed
+  /spot/camera/frontright_fisheye_image/compressed
+  /spot/camera/left_fisheye_image/compressed
+  /spot/camera/right_fisheye_image/compressed
+  /odom
 )
 # Bags go next to this script, whoever runs it.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
