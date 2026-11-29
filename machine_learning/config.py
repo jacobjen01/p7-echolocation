@@ -40,7 +40,9 @@ ASSUMED_TEMPERATURE_C = 20.0  #used when a session has no temperature, deg C
 #rosbags_2026-11-19: moving/standing_clean<k>obj_<series>_<n> = clean_<series> (with /odom), moving_hallway_4 = hallway.
 #Val must be another room than training: with val A1_4 (same building as A1_1-3) val said 44%, new rooms 20-25%.
 #movement was recorded in the obstacle room, so they stay together.
-TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3", "A1_4", "clean_1", "clean_2", "clean_3"]
+#data_collection_continuous (2026-11-27, Spot walking through a library): continuous_<series>_<n> = library_<series>.
+#Series 4-9 have no /scan (LiDAR stopped), so no labels: not used.
+TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3", "A1_4", "clean_1", "clean_2", "clean_3", "library_1", "library_2", "library_3"]
 VAL_LOCATIONS = ["obstacle_room", "movement"]  #also picks the best epoch, so its score is a bit optimistic
 TEST_LOCATIONS = ["cluttered_room", "hallway"]
 
