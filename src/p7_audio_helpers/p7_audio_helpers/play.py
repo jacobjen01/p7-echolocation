@@ -26,7 +26,7 @@ class Player(Node):
         self.timer = self.create_timer(0.1, self.service_callback)
 
     def service_callback(self):
-        self.get_logger().info("playing")
+        # self.get_logger().info("playing")
 
 
         msg = Header()
