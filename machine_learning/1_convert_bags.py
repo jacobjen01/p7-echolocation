@@ -167,6 +167,8 @@ def convert(bag_dir, location):
     block_starts = np.array([first[0] - blocks[0][0][0] for first, _ in blocks])
     t_chirp = np.interp(chirps, block_starts, block_times)
     print(f"{bag_dir}: {audio.shape[1] / config.SAMPLE_RATE_HZ:.0f} s audio, {len(chirps)} chirps")
+    if len(chirps) < 0.5 * audio.shape[1] / config.SAMPLE_RATE_HZ * 10:  #10 Hz chirps expected
+        print(f"WARNING {bag_dir}: under half the expected chirps. Speaker silent (pin 33 not set after boot?) or noise")
     if not len(chirps):
         return
 
