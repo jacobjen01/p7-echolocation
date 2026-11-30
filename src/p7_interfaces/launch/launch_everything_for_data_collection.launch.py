@@ -36,6 +36,9 @@ def generate_launch_description():
         DeclareLaunchArgument('enable_spot_odom',
                               default_value='true',
                               description='Whether to publish Spot odometry (/odom + odom->body tf)'),
+        DeclareLaunchArgument('enable_spot_cameras',
+                              default_value='true',
+                              description='Whether to publish Spot fisheye images on /spot/camera/<source>/compressed'),
         include('launch_mics.launch.py', 'mics_config'),
         include('launch_lidar.launch.py', 'lidar_config'),
         # Payload frames from the URDF, published once on /tf_static
@@ -79,5 +82,14 @@ def generate_launch_description():
             name='spot_odometry_publisher',
             output='screen',
             condition=IfCondition(LaunchConfiguration('enable_spot_odom')),
+        ),
+
+        # Spot's five body fisheye cameras as JPEGs on /spot/camera/<source>/compressed
+        Node(
+            package='p7_spot_communication',
+            executable='spot_camera_publisher',
+            name='spot_camera_publisher',
+            output='screen',
+            condition=IfCondition(LaunchConfiguration('enable_spot_cameras')),
         ),
     ])
