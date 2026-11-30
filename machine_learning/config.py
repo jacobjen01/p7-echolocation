@@ -28,6 +28,7 @@ BLIND_FRACTION = 0.8  #more than this share of a direction's beams without retur
 #0.8 masks the 2 fully hidden A1 directions and keeps partly hidden ones, whose other beams still see the wall
 TARGET_SIGMA_M = 0.02  #width of the soft target around the true range at 0 m, m
 TARGET_SIGMA_PER_M = 0.0325  #plus this per metre of range: 2 cm at 0 m, 15 cm at 4 m
+GLASS_MARGIN_S = 1.0  #drop pings this close to a second marked as glass in <bag>.window_labels_per_second.json, s
 MAX_PAIR_GAP_S = 0.06  #drop pings with no LiDAR scan within this time, s. Over half the 10 Hz scan period: chirps sit ~45 ms from a scan
 ASSUMED_TEMPERATURE_C = 20.0  #used when a session has no temperature, deg C
 
@@ -40,9 +41,11 @@ ASSUMED_TEMPERATURE_C = 20.0  #used when a session has no temperature, deg C
 #rosbags_2026-11-19: moving/standing_clean<k>obj_<series>_<n> = clean_<series> (with /odom), moving_hallway_4 = hallway.
 #Val must be another room than training: with val A1_4 (same building as A1_1-3) val said 44%, new rooms 20-25%.
 #movement was recorded in the obstacle room, so they stay together.
-TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3", "A1_4", "clean_1", "clean_2", "clean_3"]
+#data_30_11_2026 (Spot walking to and through the library, glass seconds dropped in step 1): continuous_<n>_<k> = walk_<n>.
+#walk_14 (continuous_14_1, 14_2) is held out as a test area.
+TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3", "A1_4", "clean_1", "clean_2", "clean_3"] + [f"walk_{n}" for n in range(1, 14)]
 VAL_LOCATIONS = ["obstacle_room", "movement"]  #also picks the best epoch, so its score is a bit optimistic
-TEST_LOCATIONS = ["cluttered_room", "hallway"]
+TEST_LOCATIONS = ["cluttered_room", "hallway", "walk_14"]
 
 #Model
 N_PINGS_STACKED = 4  #input = this ping + the 3 before it (0.3 s at 10 Hz). Noise differs per ping, echoes repeat

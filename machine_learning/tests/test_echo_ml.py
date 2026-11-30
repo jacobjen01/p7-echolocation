@@ -94,3 +94,14 @@ def test_augment_ping():
         assert np.abs(d - direct).max() <= config.AUGMENT_SYNC_SAMPLES and abs(t - 20.0) < 10
         dropped += (np.abs(a).sum(axis=1) == 0).any()
     assert 0 < dropped < 50
+
+
+def test_not_glass(tmp_path):
+    #Pings within GLASS_MARGIN_S of a marked second are dropped; no label file keeps every ping
+    step1 = importlib.import_module("1_convert_bags")
+    bag = tmp_path / "walk_1"
+    t = np.arange(100.0, 110.0, 0.1)
+    assert step1.not_glass(str(bag), t).all()
+    (tmp_path / "walk_1.window_labels_per_second.json").write_text('{"window_snapshot_times_ns": [104000000000]}')
+    keep = step1.not_glass(str(bag), t)
+    assert not keep[np.abs(t - 104) <= config.GLASS_MARGIN_S - 0.01].any() and keep[np.abs(t - 104) > config.GLASS_MARGIN_S + 0.01].all()
