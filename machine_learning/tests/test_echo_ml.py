@@ -24,6 +24,19 @@ def test_find_chirps():
     assert np.all(np.abs(found - chirps) < round(0.002 * fs))  #within 2 ms, before PRE_CHIRP_S runs out
 
 
+def test_find_chirps_usb_jumps():
+    #Walking bags: lost USB packets shift the audio 384 samples (1 ms) each, irregularly: here none for 3 s,
+    #then one per chirp for 4 s. A single fitted line loses the chirps, following chirp to chirp must not.
+    fs = config.SAMPLE_RATE_HZ
+    audio = np.random.default_rng(1).normal(0, 30, (config.N_MICS, 8 * fs))
+    chirps = [round(0.05 * fs + k * 0.1 * fs) - 384 * max(0, k - 30) for k in range(70)]
+    for c in chirps:
+        audio[:, c:c + len(TEMPLATE)] += 3000 * TEMPLATE / np.abs(TEMPLATE).max()
+    found = importlib.import_module("1_convert_bags").find_chirps(audio.astype(np.int16))
+    assert len(found) == len(chirps)
+    assert np.all(np.abs(found - chirps) < round(0.002 * fs))
+
+
 def test_make_targets():
     returns = [  #(angle deg, range m) of LiDAR returns in one ping
         (0.2, 2.0),  #direction 0 deg, further away

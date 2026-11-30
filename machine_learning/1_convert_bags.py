@@ -119,13 +119,16 @@ def find_chirps(audio):
         on_line = np.abs(rough - start - k * period) < w
         period, start = np.polyfit(k[on_line], rough[on_line], 1)
     chirps = []
-    for k in range(int(np.ceil((w - start) / period)), int((len(envelope) - w - start) // period) + 1):
-        t = round(start + k * period)
-        window = envelope[t - w:t + w]
-        if window.max() > threshold:  #no chirp here: dropped audio
-            #chirp start: first rise above a quarter of the local peak, so a loud near echo after it is not taken
-            chirps.append(t - w + int(np.argmax(window > window.max() / 4)))
-    return np.array(chirps, dtype=int)
+    for step in (period, -period):  #walk forwards from the fitted start, then backwards
+        t = start if step > 0 else start - period
+        while w <= t < len(envelope) - w:
+            window = envelope[round(t) - w:round(t) + w]
+            if window.max() > threshold:  #no chirp here: dropped audio
+                #chirp start: first rise above a quarter of the local peak, so a loud near echo after it is not taken
+                t = round(t) - w + int(np.argmax(window > window.max() / 4))
+                chirps.append(t)  #follow each chirp: lost USB packets shift the audio 1 ms each, a fixed line drifts off on long bags
+            t += step
+    return np.array(sorted(chirps), dtype=int)
 
 
 def convert(bag_dir, location):
