@@ -25,12 +25,12 @@ from rosidl_runtime_py.utilities import get_message
 # topics (/tf_static, /p7_robot_description, /parameter_events, /rosout) are left
 # out because they are silent most of the time even when everything is fine.
 DEFAULT_TOPICS = [
-    "/scan"
-    "/camera/camera/imu"
-    "/recordings"
-    "/chirp_emitted"
-    "/spot/camera/back_fisheye_image/compressed"
-    "/odom"
+    "/scan",
+    "/camera/camera/imu",
+    "/recordings",
+    "/chirp_emitted",
+    "/spot/camera/back_fisheye_image/compressed",
+    "/odom",
 ]
 
 # Best effort + volatile is compatible with every publisher QoS (reliable or not,
