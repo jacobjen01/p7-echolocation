@@ -7,3 +7,4 @@ lidar_data/
 ssd_mount/
 data_collection_run_building_A1/
 test_configs_rosbags/
+data_collection_continuous/
