@@ -79,7 +79,7 @@ def main():
         epochs_without_improvement = checkpoint["epochs_without_improvement"]
         say(f"Resuming {run_dir} at epoch {start_epoch}")
     else:
-        run_dir = os.path.join(config.RUNS_DIR, time.strftime("%Y%m%d-%H%M%S"))
+        run_dir = os.path.join(config.RUNS_DIR, time.strftime("%Y%m%d-%H%M%S") + f"-{config.BASE_CHANNELS}ch")  #width: two runs started together got one folder
         if main_process:
             os.makedirs(run_dir)
             shutil.copy(config.__file__, run_dir)
