@@ -42,10 +42,10 @@ ASSUMED_TEMPERATURE_C = 20.0  #used when a session has no temperature, deg C
 #Val must be another room than training: with val A1_4 (same building as A1_1-3) val said 44%, new rooms 20-25%.
 #movement was recorded in the obstacle room, so they stay together.
 #data_30_11_2026 (Spot walking to and through the library, glass seconds dropped in step 1): continuous_<n>_<k> = walk_<n>.
-#walk_14 (continuous_14_1, 14_2) is held out as a test area.
-TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3", "A1_4", "clean_1", "clean_2", "clean_3"] + [f"walk_{n}" for n in range(1, 14)]
+#walk_11 (continuous_11_1, 3.6 min, little glass) is held out as a test area: a whole series, never part of one.
+TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3", "A1_4", "clean_1", "clean_2", "clean_3"] + [f"walk_{n}" for n in range(1, 15) if n != 11]
 VAL_LOCATIONS = ["obstacle_room", "movement"]  #also picks the best epoch, so its score is a bit optimistic
-TEST_LOCATIONS = ["cluttered_room", "hallway", "walk_14"]
+TEST_LOCATIONS = ["cluttered_room", "hallway", "walk_11"]
 
 #Model
 N_PINGS_STACKED = 4  #input = this ping + the 3 before it (0.3 s at 10 Hz). Noise differs per ping, echoes repeat
