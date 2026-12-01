@@ -167,6 +167,20 @@ Threshold baseline on the same tests: hallway ~9, cluttered_room ~11.5, walk_11 
   (nothing = inf) with sigma for the Kalman filter. Latency ~50 ms listening + 15-30 ms processing.
 - Step 5 already exports ONNX + a settings JSON for the node. No robot node exists in src/ yet.
 
+### Jetson: putting a new model on (to do 2026-12-02: walkval32)
+
+- `ssh gr762@192.168.1.101`, only reachable when the robot is on. Teammates share it: check `who` first.
+- It runs the `machine-learning` branch, maybe with uncommitted live changes (echo_scan acceptance thresholds,
+  model files): read `git status`/`git diff` before pulling, don't lose them.
+- walkval32 is in `models/echo_unet/` on main and machine-learning (31 MB). Back up the current model (64aug) first.
+- TensorRT rebuilds its engine on the first start with a new model (~25 s). Then check it holds 10 Hz.
+- Since the 2026-12-01 merge, docker-compose sets `FASTDDS_BUILTIN_TRANSPORTS=UDPv4` (Jensen: host tools like
+  rviz2 couldn't read the container's shared memory). `/recordings` now goes over UDP inside the container
+  instead of shared memory: watch for dropped audio or a slower echo scan.
+- Spot odometry now comes from Jensen's `spot_odometry_publisher` (started by the data-collection launch that
+  `live.launch.py` includes); `spot:=false` turns it and the Spot cameras off. It no longer retries until Spot answers.
+- After every Jetson boot, pin 33 (speaker trigger) must be made an output: `sudo busybox devmem 0x2434040 w 0x4`.
+
 ## Hardware (verified)
 
 - Robot: Spot. Computer: Jetson Orin Nano, ROS 2 Jazzy in Docker (repo Dockerfile), odometry on /odom.
