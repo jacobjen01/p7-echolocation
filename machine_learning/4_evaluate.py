@@ -148,17 +148,21 @@ def main():
     threshold = metrics.choose_baseline_threshold(val_set.images, val_set.target_bin, val_set.mask)
     baseline_range, baseline_valid = metrics.baseline_scan(test_set.images, threshold)
     baseline_metrics = metrics.scan_metrics(baseline_range, baseline_valid, test_set.target_bin, test_set.mask)
+    #CFAR: adaptive threshold against the local echo level, its threshold also chosen on validation data
+    cfar_threshold = metrics.choose_baseline_threshold(metrics.cfar_image(val_set.images), val_set.target_bin, val_set.mask)
+    cfar_range, cfar_valid = metrics.baseline_scan(metrics.cfar_image(test_set.images), cfar_threshold)
+    cfar_metrics = metrics.scan_metrics(cfar_range, cfar_valid, test_set.target_bin, test_set.mask)
 
     print(f"\nTest locations: {', '.join(config.TEST_LOCATIONS)} ({len(test_set)} pings)")
-    print(f"{'metric':<22}{'model':>10}{'baseline':>10}")
+    print(f"{'metric':<22}{'model':>10}{'baseline':>10}{'cfar':>10}")
     for name in model_metrics:
-        print(f"{name:<22}{model_metrics[name]:>10.2f}{baseline_metrics[name]:>10.2f}")
+        print(f"{name:<22}{model_metrics[name]:>10.2f}{baseline_metrics[name]:>10.2f}{cfar_metrics[name]:>10.2f}")
     print("Lower is better for range_error_cm, missed_obstacle_pct and false_alarm_pct.")
 
     with open(os.path.join(run_dir, "metrics.json"), "w") as f:
         json.dump({"test_locations": config.TEST_LOCATIONS, "best_epoch": checkpoint["epoch"],
                    "model": model_metrics, "baseline": baseline_metrics,
-                   "baseline_threshold": threshold}, f, indent=2)
+                   "baseline_threshold": threshold, "cfar": cfar_metrics, "cfar_threshold": cfar_threshold}, f, indent=2)
     print(f"Saved {os.path.join(run_dir, 'metrics.json')}")
     save_plots(run_dir, test_set, prediction, np.where(baseline_valid, baseline_range, np.nan))
     save_top_views(run_dir, test_set, prediction, net, device)

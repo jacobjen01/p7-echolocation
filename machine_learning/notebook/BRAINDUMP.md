@@ -1,7 +1,48 @@
 HERE EVERYTHING LIES WHAT I THINK ABOUT!
 
-Project memory for the echolocation ML work, collected from the Claude Code sessions (last update 2026-11-15).
+Project memory for the echolocation ML work, collected from the Claude Code sessions (last update 2026-12-01).
 Newest state first, history at the bottom.
+
+## All model runs (AI-LAB, 2026-11-20 to 2026-12-01)
+
+Trained on AAU AI-LAB, 4 L4 GPUs per run (torchrun), Slurm + Singularity (`machine_learning/ailab/`). All runs are
+kept in `~/p7-echolocation/machine_learning/runs/` on AI-LAB (too big for git: a 64-ch model is ~125 MB).
+Copied home to `machine_learning/runs/`: 20261120-094522, -105106, -120607, 20261201-072627-32ch.
+Width = BASE_CHANNELS (first-stage channels): 16 = 1.9 M weights, 32 = 7.8 M, 64 = 31 M. "aug" = 2 extra
+raw-audio copies of each training session (step 2 `--augment 2`: per-mic gain, dropped mic, sync jitter, temperature).
+
+Test scores (score_pct, higher is better; missed = near obstacles < 1 m missed; err = range error):
+
+| run | width | train data | val (picks epoch) | best epoch / ran | val score | hallway | cluttered_room | walk_11 (walking) |
+|---|---|---|---|---|---|---|---|---|
+| 20261120-091254 | 16 | A1_1-3, obstacle_room, movement, clean (58k pings) | A1_4 | 8 / 18 | 43.6 | 25.2 | 20.5 | - |
+| 20261120-091800 | 32 | same | A1_4 | 15 / 17 (stopped by hand) | 48.7 | 26.8 | 21.1 | - |
+| 20261120-094522 | 32 | A1_1-4, clean (52k) | obstacle_room + movement | 22 / 32 | 28.3 | 27.2 | 25.2 | - |
+| 20261120-093921 | 64 | same | same | 19 / 29 | 30.8 | 28.5 | 25.2 | - |
+| 20261120-120607 "32aug" | 32 | same + aug (155k) | same | 30 / 40 | 29.0 | 27.4 | 26.0 | 14.8 (56% missed, 65 cm) |
+| **20261120-105106 "64aug"** | 64 | same + aug (155k) | same | 23 / 33 | 31.5 | 29.4 | **27.4** | 15.5 (**49%** missed, 63 cm) |
+| 20261130-202422 "GIGA32" | 32 | + walk_1-14 except 11, aug (256k) | obstacle_room + movement | 18 / 28 | 28.9 | 28.2 | 24.8 | 14.4 (61%, 53 cm) |
+| 20261130-210635-64ch "GIGA64" | 64 | same | same | 8 / 18 | 30.0 | 30.4 | 25.8 | 15.1 (59%, 45 cm) |
+| **20261201-072627-32ch "walkval32"** | 32 | walk_1-13 except 11, aug (234k) | + walk_14 | 17 / 27 | 29.4 | **31.2** | 23.3 | **15.6** (54%, 48 cm) |
+| 20261201-072627-64ch "walkval64" | 64 | same | same | 23 / 33 | 29.9 | 29.8 | 23.5 | 14.8 (57%, 63 cm) |
+
+Threshold baseline on the same tests: hallway ~9, cluttered_room ~11.5, walk_11 ~8.
+
+- The A1_4-validated runs' val scores (44-49%) are not comparable: A1_4 is the same building as A1_1-3, so val
+  was over-optimistic while new rooms gave 20-25%. Validation moved to another room (obstacle_room + movement).
+- Bigger nets help a little on the old data (64 > 32 > 16) and augmentation adds ~1-2 points. On the walking data
+  64 ch no longer beats 32 ch (walkval64 is below walkval32 on hallway and walk_11).
+- GIGA runs stopped early (64ch best at epoch 8): picking the epoch on standing rooms only. walkval runs put
+  walk_14 in validation and trained longer, but test scores barely moved.
+- walk_11 is hard for all models (~15%): walking, open areas, mostly far or glancing walls.
+- Self-echo: 64aug (robot) reports a false wall at +73/+79 deg, 0.5-0.65 m, in 42-45% of pings (the "blob
+  following the robot"). walkval32 does not: the walking data taught it to ignore the rig's own echo.
+  Directions +140.6..+157.5 deg are never trained (LiDAR blocked by the rig), the live node should mask them.
+- On the robot (Jetson, 2026-12-01): 64aug, exported to `models/echo_unet/`, TensorRT fp32 28.7 ms per ping
+  (CUDA 54.6 ms). Before it: 32aug. Next candidate: walkval32 (best on hallway and walking, no self-echo blob, faster).
+  64aug stays best in the cluttered room.
+- Discarded: library walk 2026-11-27 (speaker silent, no 10 Hz chirp; LiDAR dead in bags 4-9), deleted on AI-LAB.
+  20261120-091203 (--quick check) and -093743 (cancelled at start) are empty runs.
 
 ## Where we stand (2026-11-15): first honest test, in a cluttered room
 
@@ -195,5 +236,9 @@ Newest state first, history at the bottom.
 - 2026-11-12: v6: LiDAR-blind directions masked. Run 20261112-184800: 4-5 m hits 4% -> 13%.
 - 2026-11-15: my_bags added (obstacle room, movement, cluttered room). Step 2 parallelised. Run 20261115-201348:
   A1_4 42.2%, first honest test on cluttered_room 18.5% (same as the A1-only run).
+- 2026-11-20: training moved to AI-LAB. hallway added as test, validation moved off A1_4. 16/32/64-ch and
+  augmented runs; 64aug (20261120-105106) best, put on the robot.
+- 2026-11-30: data_30_11_2026 walking data (walk_1-14, glass seconds dropped) added. GIGA32/64 runs.
+- 2026-12-01: walk_14 moved to validation, walkval32/64 runs. walkval32 best on walking and hallway, no self-echo blob.
 - Old data on the previous PC: inno bags in C:\Users\thor2\echo_data (17,401 pings, forward speaker), test bags in
   C:\Users\thor2\echo_test and echo_test10.

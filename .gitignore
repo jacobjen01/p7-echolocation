@@ -11,3 +11,4 @@ ssd_mount/
 test_configs_rosbags/
 __pycache__/
 machine_learning/*.out
+spot.env

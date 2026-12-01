@@ -105,3 +105,16 @@ def test_not_glass(tmp_path):
     (tmp_path / "walk_1.window_labels_per_second.json").write_text('{"window_snapshot_times_ns": [104000000000]}')
     keep = step1.not_glass(str(bag), t)
     assert not keep[np.abs(t - 104) <= config.GLASS_MARGIN_S - 0.01].any() and keep[np.abs(t - 104) > config.GLASS_MARGIN_S + 0.01].all()
+
+
+def test_cfar_image():
+    #Loud flat ringing up to 0.8 m, one weaker echo at 2 m: a plain threshold fires on the ringing, CFAR on the echo
+    from echo_ml import metrics
+    image = np.zeros((1, config.N_DIRECTIONS, config.N_RANGE_BINS), np.float32)
+    ringing, echo = np.searchsorted(data.RANGES_M, [0.8, 2.0])
+    image[..., :ringing] = 3.0
+    image[..., echo] = 1.5
+    plain_m, _ = metrics.baseline_scan(image, 1.0)
+    cfar_m, valid = metrics.baseline_scan(metrics.cfar_image(image), 1.0)
+    assert np.allclose(plain_m, data.RANGES_M[0])
+    assert valid.all() and np.allclose(cfar_m, data.RANGES_M[echo])
