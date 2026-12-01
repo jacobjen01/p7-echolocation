@@ -43,8 +43,9 @@ ASSUMED_TEMPERATURE_C = 20.0  #used when a session has no temperature, deg C
 #movement was recorded in the obstacle room, so they stay together.
 #data_30_11_2026 (Spot walking to and through the library, glass seconds dropped in step 1): continuous_<n>_<k> = walk_<n>.
 #walk_11 (continuous_11_1, 3.6 min, little glass) is held out as a test area: a whole series, never part of one.
-TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3", "A1_4", "clean_1", "clean_2", "clean_3"] + [f"walk_{n}" for n in range(1, 15) if n != 11]
-VAL_LOCATIONS = ["obstacle_room", "movement"]  #also picks the best epoch, so its score is a bit optimistic
+TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3", "A1_4", "clean_1", "clean_2", "clean_3"] + [f"walk_{n}" for n in range(1, 14) if n != 11]
+#walk_14 joins validation: picking the epoch on standing rooms only stopped the GIGA runs early (epoch 8/18)
+VAL_LOCATIONS = ["obstacle_room", "movement", "walk_14"]  #also picks the best epoch, so its score is a bit optimistic
 TEST_LOCATIONS = ["cluttered_room", "hallway", "walk_11"]
 
 #Model
