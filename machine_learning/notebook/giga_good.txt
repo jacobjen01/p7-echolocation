@@ -1,0 +1,16 @@
+~/echo_data/raw_bags/data_30_11_2026/continuous_12_1/ walk_12
+~/echo_data/raw_bags/data_30_11_2026/continuous_11_1/ walk_11
+~/echo_data/raw_bags/data_30_11_2026/continuous_10_1/ walk_10
+~/echo_data/raw_bags/data_30_11_2026/continuous_13_1/ walk_13
+~/echo_data/raw_bags/data_30_11_2026/continuous_1_1/ walk_1
+~/echo_data/raw_bags/data_30_11_2026/continuous_14_1/ walk_14
+~/echo_data/raw_bags/data_30_11_2026/continuous_2_1/ walk_2
+~/echo_data/raw_bags/data_30_11_2026/continuous_14_2/ walk_14
+~/echo_data/raw_bags/data_30_11_2026/continuous_3_1/ walk_3
+~/echo_data/raw_bags/data_30_11_2026/continuous_5_1/ walk_5
+~/echo_data/raw_bags/data_30_11_2026/continuous_2_2/ walk_2
+~/echo_data/raw_bags/data_30_11_2026/continuous_4_1/ walk_4
+~/echo_data/raw_bags/data_30_11_2026/continuous_8_1/ walk_8
+~/echo_data/raw_bags/data_30_11_2026/continuous_7_1/ walk_7
+~/echo_data/raw_bags/data_30_11_2026/continuous_6_1/ walk_6
+~/echo_data/raw_bags/data_30_11_2026/continuous_9_1/ walk_9
