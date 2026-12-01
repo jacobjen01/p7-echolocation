@@ -1,0 +1,81 @@
+{
+  "configById": {
+    "3D!echo": {
+      "followTf": "odom",
+      "followMode": "follow-none",
+      "scene": { "transforms": { "showLabel": false, "axisScale": 0.5 } },
+      "cameraState": {
+        "perspective": false,
+        "distance": 20,
+        "phi": 0,
+        "thetaOffset": 0,
+        "target": [0, 0, 0],
+        "targetOffset": [0, 0, 0],
+        "targetOrientation": [0, 0, 0, 1],
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "transforms": {},
+      "topics": {
+        "/echo_map": { "visible": true },
+        "/scan": { "visible": true, "colorMode": "flat", "flatColor": "#3fa9f5ff", "pointSize": 3 },
+        "/echo_scan": { "visible": true, "colorMode": "flat", "flatColor": "#ff3b30ff", "pointSize": 8, "decayTime": 0 }
+      },
+      "layers": {
+        "grid": {
+          "layerId": "foxglove.Grid",
+          "visible": true,
+          "frameId": "odom",
+          "size": 100,
+          "divisions": 100,
+          "lineWidth": 0.5,
+          "color": "#80808040",
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0],
+          "order": 1
+        }
+      },
+      "publish": { "type": "point", "poseTopic": "/move_base_simple/goal", "pointTopic": "/clicked_point", "poseEstimateTopic": "/initialpose" }
+    },
+    "3D!robot": {
+      "followTf": "mic_array",
+      "followMode": "follow-pose",
+      "cameraState": {
+        "perspective": false,
+        "distance": 10,
+        "phi": 0,
+        "thetaOffset": 0,
+        "target": [0, 0, 0],
+        "targetOffset": [0, 0, 0],
+        "targetOrientation": [0, 0, 0, 1],
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "transforms": {},
+      "topics": {
+        "/scan": { "visible": true, "colorMode": "flat", "flatColor": "#3fa9f5ff", "pointSize": 3 },
+        "/echo_scan": { "visible": true, "colorMode": "flat", "flatColor": "#ff3b30ff", "pointSize": 8 }
+      },
+      "layers": {
+        "grid": {
+          "layerId": "foxglove.Grid",
+          "visible": true,
+          "frameId": "mic_array",
+          "size": 10,
+          "divisions": 10,
+          "lineWidth": 0.5,
+          "color": "#80808040",
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0],
+          "order": 1
+        }
+      }
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": { "speed": 1 },
+  "layout": { "first": "3D!echo", "second": "3D!robot", "direction": "row", "splitPercentage": 65 }
+}
