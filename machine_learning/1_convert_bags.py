@@ -8,6 +8,7 @@
 import argparse
 import datetime
 import glob
+import json
 import math
 import os
 from pathlib import Path
@@ -92,6 +93,19 @@ def stitch(blocks):
     return audio
 
 
+def not_glass(bag_dir, t_chirp):
+    #<bag>.window_labels_per_second.json next to the bag lists the seconds with glass in view: the LiDAR sees through
+    #glass, sound bounces off it, so those labels are wrong. -> bool per ping, False within GLASS_MARGIN_S of one.
+    path = os.path.normpath(bag_dir) + ".window_labels_per_second.json"
+    if not os.path.exists(path):
+        return np.ones(len(t_chirp), dtype=bool)
+    with open(path) as f:
+        glass = np.array(json.load(f)["window_snapshot_times_ns"], dtype=np.float64) / 1e9
+    if not len(glass):
+        return np.ones(len(t_chirp), dtype=bool)
+    return np.abs(t_chirp[:, None] - glass[None]).min(axis=1) > config.GLASS_MARGIN_S
+
+
 def find_chirps(audio):
     #Sample index of each direct chirp. Envelope = matched filter summed over the mics.
     #Far-wall echoes can beat the threshold just before a chirp, so chirps are fitted to the steady chirp timer.
@@ -167,6 +181,12 @@ def convert(bag_dir, location):
     block_starts = np.array([first[0] - blocks[0][0][0] for first, _ in blocks])
     t_chirp = np.interp(chirps, block_starts, block_times)
     print(f"{bag_dir}: {audio.shape[1] / config.SAMPLE_RATE_HZ:.0f} s audio, {len(chirps)} chirps")
+    if len(chirps) < 0.5 * audio.shape[1] / config.SAMPLE_RATE_HZ * 10:  #10 Hz chirps expected
+        print(f"WARNING {bag_dir}: under half the expected chirps. Speaker silent (pin 33 not set after boot?) or noise")
+    clear = not_glass(bag_dir, t_chirp)
+    if not clear.all():
+        print(f"{bag_dir}: {(~clear).sum()} of {len(chirps)} chirps dropped near glass")
+        chirps, t_chirp = chirps[clear], t_chirp[clear]
     if not len(chirps):
         return
 

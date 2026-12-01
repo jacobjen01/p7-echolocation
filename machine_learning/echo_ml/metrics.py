@@ -55,6 +55,21 @@ def baseline_scan(images, threshold):
     return np.where(found, RANGES_M[first], np.inf), found
 
 
+def cfar_image(images, guard=5, train=40):
+    #CA-CFAR along range: each pixel's strength over the mean of `train` bins each side, `guard` bins next to it left out.
+    #A threshold on this image (baseline_scan) is a CFAR detector. 5 bins = 5 cm, 40 bins = 38 cm. -> log ratio, float16
+    n = images.shape[-1]
+    i = np.arange(n)
+    a, b, c, d = (np.clip(i + k, 0, n) for k in (-guard - train, -guard, guard + 1, guard + 1 + train))
+    out = np.empty(images.shape, np.float16)
+    for s in range(0, len(images), 1000):  #chunks keep the float32 copies small
+        amp = np.exp(images[s:s + 1000].astype(np.float32))
+        cum = np.concatenate([np.zeros(amp.shape[:-1] + (1,), np.float32), np.cumsum(amp, axis=-1)], axis=-1)
+        mean = (cum[..., b] - cum[..., a] + cum[..., d] - cum[..., c]) / (b - a + d - c)
+        out[s:s + 1000] = np.log(amp / np.maximum(mean, 1e-12))
+    return out
+
+
 def choose_baseline_threshold(images, target_bin, mask):
     #Best threshold on the given (validation) data. Score: share of masked directions that are
     #right, i.e. within 10 cm of an obstacle or "nothing" where there is nothing.

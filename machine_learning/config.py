@@ -28,6 +28,7 @@ BLIND_FRACTION = 0.8  #more than this share of a direction's beams without retur
 #0.8 masks the 2 fully hidden A1 directions and keeps partly hidden ones, whose other beams still see the wall
 TARGET_SIGMA_M = 0.02  #width of the soft target around the true range at 0 m, m
 TARGET_SIGMA_PER_M = 0.0325  #plus this per metre of range: 2 cm at 0 m, 15 cm at 4 m
+GLASS_MARGIN_S = 1.0  #drop pings this close to a second marked as glass in <bag>.window_labels_per_second.json, s
 MAX_PAIR_GAP_S = 0.06  #drop pings with no LiDAR scan within this time, s. Over half the 10 Hz scan period: chirps sit ~45 ms from a scan
 ASSUMED_TEMPERATURE_C = 20.0  #used when a session has no temperature, deg C
 
@@ -37,17 +38,24 @@ ASSUMED_TEMPERATURE_C = 20.0  #used when a session has no temperature, deg C
 #my_bags (2026-11-13): with2obstecle, with3obstecle and 10_1 = obstacle_room, movement = movement (robot walking),
 #clutteredRoom = cluttered_room, kept as the never-trained test room.
 #Old forward-mode inno split: train room1,2,4,5,mixed, val room6, test room3.
-TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3", "obstacle_room", "movement"]
-VAL_LOCATIONS = ["A1_4"]  #also picks the best epoch, so its score is a bit optimistic
-TEST_LOCATIONS = ["cluttered_room"]
+#rosbags_2026-11-19: moving/standing_clean<k>obj_<series>_<n> = clean_<series> (with /odom), moving_hallway_4 = hallway.
+#Val must be another room than training: with val A1_4 (same building as A1_1-3) val said 44%, new rooms 20-25%.
+#movement was recorded in the obstacle room, so they stay together.
+#data_30_11_2026 (Spot walking to and through the library, glass seconds dropped in step 1): continuous_<n>_<k> = walk_<n>.
+#walk_11 (continuous_11_1, 3.6 min, little glass) is held out as a test area: a whole series, never part of one.
+TRAIN_LOCATIONS = ["A1_1", "A1_2", "A1_3", "A1_4", "clean_1", "clean_2", "clean_3"] + [f"walk_{n}" for n in range(1, 14) if n != 11]
+#walk_14 joins validation: picking the epoch on standing rooms only stopped the GIGA runs early (epoch 8/18)
+VAL_LOCATIONS = ["obstacle_room", "movement", "walk_14"]  #also picks the best epoch, so its score is a bit optimistic
+TEST_LOCATIONS = ["cluttered_room", "hallway", "walk_11"]
 
 #Model
 N_PINGS_STACKED = 4  #input = this ping + the 3 before it (0.3 s at 10 Hz). Noise differs per ping, echoes repeat
-BASE_CHANNELS = 16  #first-stage channels, doubles per stage (16-256), about 1.9 M weights
+BASE_CHANNELS = int(os.environ.get("ECHO_BASE_CHANNELS", 16))  #first-stage channels (ECHO_BASE_CHANNELS=32 sbatch ... for a 4x bigger net), doubles per stage (16-256), about 1.9 M weights
 N_STAGES = 4  #each halves the image, so 64 and 512 must divide by 2^4
 
 #Training
-BATCH_SIZE = 32  #pings per weight update
+BATCH_SIZE = 32  #pings per weight update per GPU. torchrun on 4 GPUs: one update sees 4 x 32 pings
+NUM_WORKERS = 8  #DataLoader processes per GPU on Linux, they load and augment pings (AI-LAB: 15 CPUs per GPU). Windows: 0
 LEARNING_RATE = 1e-3  #start step size, falls to 0 along a cosine
 WEIGHT_DECAY = 1e-4  #pulls weights towards 0 against overfitting
 MAX_EPOCHS = 100  #upper limit on passes through the training data
@@ -55,6 +63,11 @@ EARLY_STOP_PATIENCE = 10  #stop after this many epochs without a higher val scor
 SEED = 0  #same seed, same run
 AUGMENT_GAIN_STD = 0.5  #random constant added to the log image = gain change, image units
 AUGMENT_NOISE_STD = 0.05  #random noise per pixel, image units
+#Raw-audio augmentation, step 2 (2_make_dataset.py --augment K): K changed copies of each training session
+AUGMENT_MIC_GAIN_STD = 0.35  #per-mic gain, log scale (about +-3 dB): the AudioMoths differ
+AUGMENT_MIC_DROP_P = 0.3  #chance a ping loses one random mic (zeroed), as when mic 2 loses sync
+AUGMENT_SYNC_SAMPLES = 2  #per-mic direct-chirp position jitter, +- samples (1 sample = 1.8 mm of sound)
+AUGMENT_TEMPERATURE_STD_C = 2.0  #temperature error, deg C (speed of sound about +-0.35 %)
 
 #Output and metrics
 SIGMA_REJECT_M = 0.30  #directions with larger uncertainty report no return, m, at 0 m

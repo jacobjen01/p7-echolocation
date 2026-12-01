@@ -80,3 +80,41 @@ def test_postprocess():
     assert torch.isinf(range_m[0, 1])
     assert sigma_m[0, 2] > config.SIGMA_REJECT_M
     assert valid.tolist() == [[True, False, False, True]]
+
+
+def test_augment_ping():
+    #Same shapes, audio changed, sync moved at most AUGMENT_SYNC_SAMPLES, and over many pings some mic is dropped
+    step2 = importlib.import_module("2_make_dataset")
+    rng = np.random.default_rng(0)
+    audio, direct = np.ones((config.N_MICS, 100), np.int16), np.full(config.N_MICS, 50)
+    dropped = 0
+    for _ in range(50):
+        a, d, t = step2.augment_ping(audio, direct, 20.0, rng)
+        assert a.shape == audio.shape and d.shape == direct.shape and not np.allclose(a, audio)
+        assert np.abs(d - direct).max() <= config.AUGMENT_SYNC_SAMPLES and abs(t - 20.0) < 10
+        dropped += (np.abs(a).sum(axis=1) == 0).any()
+    assert 0 < dropped < 50
+
+
+def test_not_glass(tmp_path):
+    #Pings within GLASS_MARGIN_S of a marked second are dropped; no label file keeps every ping
+    step1 = importlib.import_module("1_convert_bags")
+    bag = tmp_path / "walk_1"
+    t = np.arange(100.0, 110.0, 0.1)
+    assert step1.not_glass(str(bag), t).all()
+    (tmp_path / "walk_1.window_labels_per_second.json").write_text('{"window_snapshot_times_ns": [104000000000]}')
+    keep = step1.not_glass(str(bag), t)
+    assert not keep[np.abs(t - 104) <= config.GLASS_MARGIN_S - 0.01].any() and keep[np.abs(t - 104) > config.GLASS_MARGIN_S + 0.01].all()
+
+
+def test_cfar_image():
+    #Loud flat ringing up to 0.8 m, one weaker echo at 2 m: a plain threshold fires on the ringing, CFAR on the echo
+    from echo_ml import metrics
+    image = np.zeros((1, config.N_DIRECTIONS, config.N_RANGE_BINS), np.float32)
+    ringing, echo = np.searchsorted(data.RANGES_M, [0.8, 2.0])
+    image[..., :ringing] = 3.0
+    image[..., echo] = 1.5
+    plain_m, _ = metrics.baseline_scan(image, 1.0)
+    cfar_m, valid = metrics.baseline_scan(metrics.cfar_image(image), 1.0)
+    assert np.allclose(plain_m, data.RANGES_M[0])
+    assert valid.all() and np.allclose(cfar_m, data.RANGES_M[echo])
