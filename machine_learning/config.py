@@ -50,7 +50,9 @@ TEST_LOCATIONS = ["cluttered_room", "hallway", "walk_11"]
 
 #Model
 N_PINGS_STACKED = int(os.environ.get("ECHO_N_PINGS", 4))  #input = this ping + the 3 before it (0.3 s at 10 Hz). Noise differs per ping, echoes repeat
-MOTION_COMPENSATE = os.environ.get("ECHO_MOTION", "0") == "1"  #move older pings into the newest ping's frame with odometry (echo_core motion_compensate)
+MOTION = int(os.environ.get("ECHO_MOTION", 0))  #1: older pings moved into the newest ping's frame with odometry (echo_core motion_compensate),
+#2: both, the raw stack plus the moved older pings (raw keeps the robot-fixed echoes aligned, moved the walls)
+N_INPUT_CHANNELS = N_PINGS_STACKED + (N_PINGS_STACKED - 1 if MOTION == 2 else 0)  #network input images
 BASE_CHANNELS = int(os.environ.get("ECHO_BASE_CHANNELS", 16))  #first-stage channels (ECHO_BASE_CHANNELS=32 sbatch ... for a 4x bigger net), doubles per stage (16-256), about 1.9 M weights
 N_STAGES = 4  #each halves the image, so 64 and 512 must divide by 2^4
 
@@ -63,6 +65,9 @@ MAX_EPOCHS = 100  #upper limit on passes through the training data
 EARLY_STOP_PATIENCE = 10  #stop after this many epochs without a higher val score_pct (val loss is a poor guide)
 SEED = int(os.environ.get("ECHO_SEED", 0))  #same seed, same run
 NEAR_WEIGHT = float(os.environ.get("ECHO_NEAR_WEIGHT", 1.0))  #loss weight of obstacles closer than NEAR_OBSTACLE_M (1 = as the rest)
+SLANT_WEIGHT = float(os.environ.get("ECHO_SLANT_WEIGHT", 1.0))  #loss weight of walls hit at more than SLANT_DEG (mirror: no echo back)
+SLANT_DEG = 30.0  #incidence angle from a line fit through the LiDAR points (make_incidence.py), 0 = square-on
+INCIDENCE_DIR = os.path.join(DATA_DIR, "incidence")  #<session>.npy from make_incidence.py
 AUGMENT_GAIN_STD = 0.5  #random constant added to the log image = gain change, image units
 AUGMENT_NOISE_STD = 0.05  #random noise per pixel, image units
 #Raw-audio augmentation, step 2 (2_make_dataset.py --augment K): K changed copies of each training session

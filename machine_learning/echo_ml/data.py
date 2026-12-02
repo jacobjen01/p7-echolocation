@@ -66,6 +66,13 @@ def session_poses(session, n_pings):
     return pose if len(pose) == n_pings else np.full((n_pings, 3), np.nan, np.float32)
 
 
+def session_slant(session, n_pings):
+    #Walls hit at more than SLANT_DEG per ping and direction, from make_incidence.py -> bool (n, 64); all False if missing
+    path = os.path.join(config.INCIDENCE_DIR, f"{session}.npy")
+    incidence = np.load(path) if os.path.exists(path) else np.zeros((n_pings, config.N_DIRECTIONS), np.float16)
+    return incidence > config.SLANT_DEG  #corners, clutter and no fit are stored as 0: count fully
+
+
 def write_processed(path, image, target_bin, mask, location, session):
     #Write one processed file. Images as float16 to halve the size.
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -85,7 +92,7 @@ class EchoDataset(torch.utils.data.Dataset):
     #A DataLoader groups the pings into batches. augment=True for training only.
 
     def __init__(self, locations, augment=False):
-        parts, targets, masks, names, sessions, poses = [], [], [], [], [], []
+        parts, targets, masks, names, sessions, poses, slants = [], [], [], [], [], [], []
         for path in sorted(glob.glob(os.path.join(config.PROCESSED_DIR, "*.h5"))):
             if "_aug" in os.path.basename(path) and not augment:
                 continue  #raw-audio copies from step 2 --augment: training only, never val or test
@@ -103,6 +110,7 @@ class EchoDataset(torch.utils.data.Dataset):
                 targets.append(f["target_bin"][:])
                 masks.append(f["mask"][:])
                 poses.append(session_poses(f.attrs["session"], len(targets[-1])))
+                slants.append(session_slant(f.attrs["session"], len(targets[-1])) if config.SLANT_WEIGHT != 1.0 else None)
                 names += [f.attrs["location"]] * len(targets[-1])
                 sessions += [f.attrs["session"]] * len(targets[-1])
         if not parts:
@@ -118,6 +126,7 @@ class EchoDataset(torch.utils.data.Dataset):
         self.sessions = np.array(sessions)  #(N,), session file name of each ping
         self.poses = np.concatenate(poses)  #(N, 3) odom x, y, yaw; NaN without /odom
         self.augment = augment
+        self.slant = np.concatenate(slants) if config.SLANT_WEIGHT != 1.0 else None  #(N, 64) wall hit at > SLANT_DEG
         #Previous ping in the same session; the first ping of a session repeats itself.
         #shortcut: ignores dropped pings, so a gap can make "previous" a few 100 ms older.
         starts = np.cumsum([0] + [len(t) for t in targets[:-1]])
@@ -139,10 +148,15 @@ class EchoDataset(torch.utils.data.Dataset):
         for _ in range(config.N_PINGS_STACKED - 1):
             pings.append(self.previous[pings[-1]])
         image = self.parts[self.part[i]][self.local[pings]].astype(np.float32)  #stacked pings share a session
-        if config.MOTION_COMPENSATE:
+        if config.MOTION == 1:
             image = motion_compensate(image, self.poses[pings])
+        elif config.MOTION == 2:
+            image = np.concatenate([image, motion_compensate(image, self.poses[pings])[1:]])  #raw stack + moved older pings
         image = torch.from_numpy(image)
         target_bin, mask = torch.from_numpy(self.target_bin[i]), torch.from_numpy(self.mask[i])
+        if self.augment and self.slant is not None:
+            #training loss weight instead of the bool mask: slanted walls count less (masked_soft_cross_entropy takes floats)
+            mask = mask.float() * torch.where(torch.from_numpy(self.slant[i]), config.SLANT_WEIGHT, 1.0)
         if self.augment:
             #Image-level only. Raw-audio augmentation belongs in step 2.
             image = image + config.AUGMENT_GAIN_STD * torch.randn(())  #gain change

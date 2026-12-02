@@ -33,7 +33,7 @@ class UNet(nn.Module):
     #encoder output to the matching decoder stage so exact ranges survive the small bottleneck.
     #4 stages: a bottleneck cell sees about 1.4 m of range, enough for a wall and its 2x ghost.
 
-    def __init__(self, base_channels=config.BASE_CHANNELS, n_stages=config.N_STAGES, n_pings=config.N_PINGS_STACKED):
+    def __init__(self, base_channels=config.BASE_CHANNELS, n_stages=config.N_STAGES, n_pings=config.N_INPUT_CHANNELS):
         super().__init__()
         assert config.N_DIRECTIONS % 2**n_stages == 0, "N_DIRECTIONS must be divisible by 2^N_STAGES"
         assert config.N_RANGE_BINS % 2**n_stages == 0, "N_RANGE_BINS must be divisible by 2^N_STAGES"
@@ -119,7 +119,7 @@ def choose_device():
 def save_checkpoint(path, net, epoch, val_metrics, **extra):
     #Weights plus what load_run needs to rebuild the network. extra: optimiser state etc. for 3_train.py --resume
     torch.save({"model": net.state_dict(), "epoch": epoch, "val_metrics": val_metrics, **extra,
-                "base_channels": config.BASE_CHANNELS, "n_stages": config.N_STAGES, "n_pings": config.N_PINGS_STACKED}, path)
+                "base_channels": config.BASE_CHANNELS, "n_stages": config.N_STAGES, "n_pings": config.N_INPUT_CHANNELS}, path)  #n_pings = input images
 
 
 def load_run(run_dir=None, device="cpu"):
