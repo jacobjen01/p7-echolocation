@@ -49,7 +49,8 @@ VAL_LOCATIONS = ["obstacle_room", "movement", "walk_14"]  #also picks the best e
 TEST_LOCATIONS = ["cluttered_room", "hallway", "walk_11"]
 
 #Model
-N_PINGS_STACKED = 4  #input = this ping + the 3 before it (0.3 s at 10 Hz). Noise differs per ping, echoes repeat
+N_PINGS_STACKED = int(os.environ.get("ECHO_N_PINGS", 4))  #input = this ping + the 3 before it (0.3 s at 10 Hz). Noise differs per ping, echoes repeat
+MOTION_COMPENSATE = os.environ.get("ECHO_MOTION", "0") == "1"  #move older pings into the newest ping's frame with odometry (echo_core motion_compensate)
 BASE_CHANNELS = int(os.environ.get("ECHO_BASE_CHANNELS", 16))  #first-stage channels (ECHO_BASE_CHANNELS=32 sbatch ... for a 4x bigger net), doubles per stage (16-256), about 1.9 M weights
 N_STAGES = 4  #each halves the image, so 64 and 512 must divide by 2^4
 
@@ -60,7 +61,8 @@ LEARNING_RATE = 1e-3  #start step size, falls to 0 along a cosine
 WEIGHT_DECAY = 1e-4  #pulls weights towards 0 against overfitting
 MAX_EPOCHS = 100  #upper limit on passes through the training data
 EARLY_STOP_PATIENCE = 10  #stop after this many epochs without a higher val score_pct (val loss is a poor guide)
-SEED = 0  #same seed, same run
+SEED = int(os.environ.get("ECHO_SEED", 0))  #same seed, same run
+NEAR_WEIGHT = float(os.environ.get("ECHO_NEAR_WEIGHT", 1.0))  #loss weight of obstacles closer than NEAR_OBSTACLE_M (1 = as the rest)
 AUGMENT_GAIN_STD = 0.5  #random constant added to the log image = gain change, image units
 AUGMENT_NOISE_STD = 0.05  #random noise per pixel, image units
 #Raw-audio augmentation, step 2 (2_make_dataset.py --augment K): K changed copies of each training session

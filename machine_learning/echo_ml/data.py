@@ -8,6 +8,7 @@ import os
 import h5py
 import numpy as np
 import torch
+from echo_core.frontend import motion_compensate
 
 import config
 
@@ -55,6 +56,16 @@ def make_targets(ranges_m, angles_rad):
     return target_bin, mask
 
 
+def session_poses(session, n_pings):
+    #Odometry pose per ping from the step 1 session file -> (n, 3); NaN when the file or /odom is missing
+    path = os.path.join(config.SESSION_DIR, f"{session}.h5")
+    if not os.path.exists(path):
+        return np.full((n_pings, 3), np.nan, np.float32)
+    with h5py.File(path, "r") as f:
+        pose = f["pose"][:]
+    return pose if len(pose) == n_pings else np.full((n_pings, 3), np.nan, np.float32)
+
+
 def write_processed(path, image, target_bin, mask, location, session):
     #Write one processed file. Images as float16 to halve the size.
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -74,7 +85,7 @@ class EchoDataset(torch.utils.data.Dataset):
     #A DataLoader groups the pings into batches. augment=True for training only.
 
     def __init__(self, locations, augment=False):
-        parts, targets, masks, names, sessions = [], [], [], [], []
+        parts, targets, masks, names, sessions, poses = [], [], [], [], [], []
         for path in sorted(glob.glob(os.path.join(config.PROCESSED_DIR, "*.h5"))):
             if "_aug" in os.path.basename(path) and not augment:
                 continue  #raw-audio copies from step 2 --augment: training only, never val or test
@@ -91,6 +102,7 @@ class EchoDataset(torch.utils.data.Dataset):
                 parts.append(np.memmap(path, dtype=f["image"].dtype, mode="r", offset=offset, shape=f["image"].shape))
                 targets.append(f["target_bin"][:])
                 masks.append(f["mask"][:])
+                poses.append(session_poses(f.attrs["session"], len(targets[-1])))
                 names += [f.attrs["location"]] * len(targets[-1])
                 sessions += [f.attrs["session"]] * len(targets[-1])
         if not parts:
@@ -104,6 +116,7 @@ class EchoDataset(torch.utils.data.Dataset):
         self.mask = np.concatenate(masks)  #(N, 64)
         self.locations = np.array(names)  #(N,)
         self.sessions = np.array(sessions)  #(N,), session file name of each ping
+        self.poses = np.concatenate(poses)  #(N, 3) odom x, y, yaw; NaN without /odom
         self.augment = augment
         #Previous ping in the same session; the first ping of a session repeats itself.
         #shortcut: ignores dropped pings, so a gap can make "previous" a few 100 ms older.
@@ -125,7 +138,10 @@ class EchoDataset(torch.utils.data.Dataset):
         pings = [i]
         for _ in range(config.N_PINGS_STACKED - 1):
             pings.append(self.previous[pings[-1]])
-        image = torch.from_numpy(self.parts[self.part[i]][self.local[pings]].astype(np.float32))  #stacked pings share a session
+        image = self.parts[self.part[i]][self.local[pings]].astype(np.float32)  #stacked pings share a session
+        if config.MOTION_COMPENSATE:
+            image = motion_compensate(image, self.poses[pings])
+        image = torch.from_numpy(image)
         target_bin, mask = torch.from_numpy(self.target_bin[i]), torch.from_numpy(self.mask[i])
         if self.augment:
             #Image-level only. Raw-audio augmentation belongs in step 2.

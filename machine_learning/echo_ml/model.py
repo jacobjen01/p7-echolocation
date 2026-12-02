@@ -85,7 +85,8 @@ def masked_soft_cross_entropy(logits, target_bin, mask):
     #Cross-entropy (small when confident and right, large when confident and wrong),
     #averaged over directions where mask is True. 0, not NaN, if none are.
     per_direction = -(soft_targets(target_bin) * F.log_softmax(logits, dim=-1)).sum(dim=-1)  #(batch, 64)
-    weight = mask.float()
+    near = target_bin < (config.NEAR_OBSTACLE_M - config.RANGE_MIN_M) / config.RANGE_BIN_M  #obstacle closer than 1 m
+    weight = mask.float() * torch.where(near, config.NEAR_WEIGHT, 1.0)
     return (per_direction * weight).sum() / weight.sum().clamp(min=1)
 
 
