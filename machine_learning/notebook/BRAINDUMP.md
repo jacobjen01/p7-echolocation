@@ -100,7 +100,7 @@ robot approaches). This is what a robot with a short map/Kalman memory would see
   `PYTHONPATH=<copy>` (exp_chain sets it). `git archive` on Windows writes CRLF: use `git -c core.autocrlf=false archive`.
 
 ### Runs 2026-12-02 (16 epochs, 32 ch, seed 0, same data as walkval32), in `~/p7-exp/machine_learning/runs/`
-- base16 = walkval32 settings with 16 epochs (20261202-213825-32ch is motion16; base16 the other folder of that minute).
+- base16 = walkval32 settings with 16 epochs (run 20261202-214040-32ch; motion16 is 20261202-213825-32ch).
 - motion16 = the same with `ECHO_MOTION=1` (older pings moved into the newest frame).
 
 | test score (missed near / range error) | walkval32 (27 ep) | base16 | motion16 |
