@@ -127,6 +127,8 @@ Epochs: 32 ch `--epochs 60` (~3-5 h), 64 ch `--epochs 45` (820 s/epoch, max ~10 
 | rawcomp32 | 934897 / 934898 | 32 ch, ECHO_MOTION=2 | no, node change first |
 | seed1_32 | 934899 / 934900 | 32 ch, ECHO_SEED=1 (noise floor for walkval32) | yes |
 
+The queue survived the service window: near32 + near64 started 2026-12-03 14:34 (reservation gone), the rest wait
+on the 8-GPU limit. Epoch 1: near64 val score 26.4, near32 epoch 4 24.1 (325 / 801 s per epoch as before).
 Results: `<code copy>/machine_learning/<name>_after_<job>.out` (metrics per test place), ONNX in
 `runs/<run>/export/`. Compare with walkval32 (hallway 31.2, cluttered 23.3, walk_11 15.6) and with each other only
 beyond the seed-1 difference. If the queue was cleared in the maintenance (`squeue --me` empty, no .out files),
