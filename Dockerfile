@@ -1,4 +1,4 @@
-# Use the official ROS 2 Jazzy base image
+# Use the official ROS 2 Jazzy base image 
 FROM ros:jazzy-ros-base
 
 # Set noninteractive frontend
