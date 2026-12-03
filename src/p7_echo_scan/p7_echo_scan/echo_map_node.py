@@ -21,6 +21,9 @@ class EchoMapNode(Node):
         self.map_frame = self.declare_parameter('map_frame', 'odom').value
         size = self.declare_parameter('size_m', 20.0).value
         self.grid = EchoGrid(size, self.declare_parameter('resolution_m', 0.05).value)
+        #clearing speed: a sure cell (max_logodds) needs max/|free| passing rays to vanish (3.5 / 0.4: ~9 scans, ~1 s)
+        self.grid.l_free = self.declare_parameter('free_logodds', self.grid.l_free).value
+        self.grid.l_max = self.declare_parameter('max_logodds', self.grid.l_max).value
         self.tf = Buffer()
         #own thread and own node (None): TF must keep arriving while a scan waits for its pose. Passing this node
         #put it in two executors, scans then blocked TF and the buffer fell ~4 s behind: no pose, map frozen

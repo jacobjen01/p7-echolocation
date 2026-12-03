@@ -24,6 +24,7 @@ class EchoGrid:
         self.origin = -size_m / 2  #grid centred on the odom origin
         self.logodds = np.zeros((self.n, self.n), np.float32)  #[row = y, column = x]
         self.seen = np.zeros((self.n, self.n), bool)
+        self.l_free, self.l_max = L_FREE, L_MAX  #echo_map parameters free_logodds, max_logodds
 
     def cells(self, x, y):
         #-> flat cell index of each point, and whether it is on the grid
@@ -52,11 +53,11 @@ class EchoGrid:
         hit_cells, l_hit = hit_cells[hok], hit_logodds(s[hok])
         free_cells = np.setdiff1d(free_cells[ok], hit_cells)  #once per scan; a hit wins over a pass in the same scan
         flat = self.logodds.ravel()
-        flat[free_cells] += L_FREE
+        flat[free_cells] += self.l_free
         order = np.argsort(-l_hit)  #several rays in one cell: the surest counts, once
         cells, first = np.unique(hit_cells[order], return_index=True)
         flat[cells] += l_hit[order][first]
-        np.clip(self.logodds, L_MIN, L_MAX, out=self.logodds)
+        np.clip(self.logodds, L_MIN, self.l_max, out=self.logodds)
         self.seen.ravel()[free_cells] = True
         self.seen.ravel()[cells] = True
 
