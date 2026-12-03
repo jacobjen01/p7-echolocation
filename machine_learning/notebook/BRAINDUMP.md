@@ -355,6 +355,11 @@ state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 
   The numbers above are motion16. Live-chain baseline for walkval32 (the robot model) queued as CPU job 935024:
   `~/claude_tmp/walkval32_replay_<job>.out`; scoring script `~/p7-live/src/p7_echo_scan/p7_echo_scan/replay_dbg.py`
   (replay_bag + per-mic offsets + "vs LiDAR" line, AI-LAB only). Score new models the same way before the rig.
+  walkval32 live replay: walk_11 reports right 46.9%, obstacles found 18.4%, near found 44.0%; walk_14 67.0 / 42.1 / 69.0.
+- **near32 result (2026-12-03, run 20261203-143608-32ch, early stop at epoch 27, best val 29.3)**: test score
+  hallway 31.0 / cluttered_room 26.1 / walk_11 14.4 (walkval32 31.2 / 23.3 / 15.6), missed near 25.0 / 67.2 / 58.3%
+  (base16 25.3 / 69.5 / 57.2). Val showed 3-5 points fewer missed near obstacles; on the test places it is within
+  noise. Wait for seed1_32 before calling it. ONNX exported (export/), live replay queued as near32_replay.
 - Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
   `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
