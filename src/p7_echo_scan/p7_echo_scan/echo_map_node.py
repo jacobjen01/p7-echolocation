@@ -25,6 +25,7 @@ class EchoMapNode(Node):
         self.grid.l_free = self.declare_parameter('free_logodds', self.grid.l_free).value
         self.grid.l_max = self.declare_parameter('max_logodds', self.grid.l_max).value
         self.centred = False
+        self.z = 0.0  #map drawn at the robot's height: Spot's odom z drifts (-1.4 m seen), a map at 0 hid the scan dots
         self.tf = Buffer()
         #own thread and own node (None): TF must keep arriving while a scan waits for its pose. Passing this node
         #put it in two executors, scans then blocked TF and the buffer fell ~4 s behind: no pose, map frozen
@@ -43,6 +44,7 @@ class EchoMapNode(Node):
             return
         q = t.transform.rotation
         x, y = t.transform.translation.x, t.transform.translation.y
+        self.z = t.transform.translation.z - 0.02  #just under the dots
         if not self.centred:  #grid around the first pose: Spot's odom starts where Spot booted, maybe 100 m away
             self.centred = True
             half = self.grid.n * self.grid.res / 2
@@ -61,6 +63,7 @@ class EchoMapNode(Node):
         msg.info.height, msg.info.width = occupancy.shape
         msg.info.origin.position.x = self.grid.x0 + col * self.grid.res
         msg.info.origin.position.y = self.grid.y0 + row * self.grid.res
+        msg.info.origin.position.z = self.z
         msg.info.origin.orientation.w = 1.0
         msg.data = array.array('b', occupancy.tobytes())  #a list of 160,000 ints is slow in rclpy
         self.publisher.publish(msg)
