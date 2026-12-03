@@ -4,7 +4,13 @@ build/
 .vscode/
 rosbags/
 lidar_data/
+data_from_inno/
+/data/
+/*.zip
 ssd_mount/
 data_collection_run_building_A1/
 test_configs_rosbags/
 data_collection_continuous/
+__pycache__/
+machine_learning/*.out
+spot.env

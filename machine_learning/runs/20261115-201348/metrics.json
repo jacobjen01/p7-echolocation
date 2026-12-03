@@ -1,0 +1,35 @@
+{
+  "test_locations": [
+    "cluttered_room"
+  ],
+  "best_epoch": 2,
+  "model": {
+    "score_pct": 18.54855167428469,
+    "hit_0-1m_pct": 20.955264043054154,
+    "hit_1-2m_pct": 31.50271056459077,
+    "hit_2-3m_pct": 7.978011135386567,
+    "hit_3-4m_pct": 0.9800243833817875,
+    "hit_4-5m_pct": 0.0,
+    "found_obstacle_pct": 41.848457657286595,
+    "range_error_cm": 44.85764479128865,
+    "within_5cm_pct": 32.24858518752856,
+    "within_10cm_pct": 43.895391753664455,
+    "missed_obstacle_pct": 76.32112435341497,
+    "false_alarm_pct": NaN
+  },
+  "baseline": {
+    "score_pct": 7.174081430146728,
+    "hit_0-1m_pct": 0.15636221488895555,
+    "hit_1-2m_pct": 24.7851381726828,
+    "hit_2-3m_pct": 12.159066882796532,
+    "hit_3-4m_pct": 4.281159148457283,
+    "hit_4-5m_pct": 0.0,
+    "found_obstacle_pct": 99.87025786616849,
+    "range_error_cm": 99.524735910647,
+    "within_5cm_pct": 4.641140150354677,
+    "within_10cm_pct": 8.214125798317347,
+    "missed_obstacle_pct": 99.71272988427378,
+    "false_alarm_pct": NaN
+  },
+  "baseline_threshold": 0.5597956776618958
+}

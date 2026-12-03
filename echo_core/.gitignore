@@ -1,0 +1,5 @@
+#Created by pip install -e and pytest
+*.egg-info/
+build/
+__pycache__/
+.pytest_cache/

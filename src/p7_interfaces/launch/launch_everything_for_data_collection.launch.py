@@ -57,6 +57,8 @@ def generate_launch_description():
                     'enable_gyro': 'true',
                     'enable_accel': 'true',
                     'unite_imu_method': '2',
+                    'enable_color': 'false',  # IMU only: the image streams cost ~2/3 of a CPU core
+                    'enable_depth': 'false',  # and nothing uses them (odometry comes from Spot)
                 }.items()),
         ]),
 
