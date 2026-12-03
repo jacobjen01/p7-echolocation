@@ -337,7 +337,8 @@ state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 
   Spot's odom z also drifts (mic_array at z -1.4 m there): the map drawn at z 0 covered the scan dots in the top
   view. The map is now drawn 2 cm under the robot's latest height (Jetson commit after 926f264).
   Smoke-room bag: `rosbags/smoke_20261203_1` (team topics + /odom + /echo_scan, /echo_scan_loose, /echo_map; Spot
-  cameras sent nothing: "System cannot generate image data", RealSense colour off).
+  cameras sent nothing: "System cannot generate image data", RealSense colour off). 685 s, complete: 6824
+  echo scans (10 Hz), 6842 LiDAR scans, 64133 audio blocks (94 Hz), odom, temperature. User: "a fantastic test".
 - Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
   `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
