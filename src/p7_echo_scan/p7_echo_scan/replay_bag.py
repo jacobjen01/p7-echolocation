@@ -16,14 +16,18 @@ from p7_echo_scan.scanner import EchoScanner
 def messages(bag):
     typestore = get_typestore(Stores.ROS2_JAZZY)
     with Reader(Path(bag)) as reader:
-        connections = [c for c in reader.connections if c.topic == "/recordings"]
+        connections = [c for c in reader.connections if c.topic in ("/recordings", "/odom")]
         for c in connections:
             if c.msgtype not in typestore.fielddefs:
                 typestore.register(get_types_from_msg(c.msgdef.data, c.msgtype))
         for c, _, raw in reader.messages(connections=connections):
             msg = typestore.deserialize_cdr(raw, c.msgtype)
-            yield ([r.first_sample for r in msg.recordings], [r.data for r in msg.recordings],
-                   msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9)
+            stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+            if c.topic == "/odom":
+                p, q = msg.pose.pose.position, msg.pose.pose.orientation
+                yield "odom", (stamp, p.x, p.y, np.arctan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)))
+            else:
+                yield "audio", ([r.first_sample for r in msg.recordings], [r.data for r in msg.recordings], stamp)
 
 
 def main():
@@ -34,18 +38,23 @@ def main():
     parser.add_argument("--processed", help="step 2 processed file of this bag")
     args = parser.parse_args()
     scanner = EchoScanner(args.model_dir)
-    times, directs, images, scans, seconds = [], [], [], [], []
-    for first, data, stamp in messages(args.bag):
-        scanner.add(first, data, stamp)
+    times, directs, images, scans, seconds, poses = [], [], [], [], [], []
+    for topic, msg in messages(args.bag):
+        if topic == "odom":
+            scanner.odom.append(msg)
+            continue
+        scanner.add(*msg)
         while (chirp := scanner.next_chirp()) is not None:
             start = time.perf_counter()
             ping = scanner.sync(chirp)
             direct = scanner.direct()
             if direct is None:
                 continue
-            ranges, sigma = scanner.scan(ping, direct, 20.0)
+            t = scanner.chirp_time(chirp)
+            poses.append(scanner.pose_at(t))
+            ranges, sigma = scanner.scan(ping, direct, 20.0, poses[-1])
             seconds.append(time.perf_counter() - start)
-            times.append(scanner.chirp_time(chirp))
+            times.append(t)
             directs.append(direct)
             images.append(scanner.images[0])
             scans.append(ranges)
@@ -58,6 +67,7 @@ def main():
         from echo_core.frontend import session_templates
         with h5py.File(args.session) as f:
             t_off = f["t_chirp"][:]
+            pose_off = f["pose"][:] if "pose" in f else None
             _, direct_off, _ = session_templates(f["audio"])
         with h5py.File(args.processed) as f:
             image_off = f["image"][:].astype(np.float32)
@@ -69,6 +79,9 @@ def main():
         print(f"live sync equals offline sync (within 1 sample) per mic: {np.round(100 * same.mean(axis=0)).astype(int)} %")
         corr = [np.corrcoef(a.ravel(), image_off[j].ravel())[0, 1] for a, j in zip(np.array(images)[close], match[close])]
         print(f"image correlation live vs offline: median {np.median(corr):.3f}, 5th percentile {np.percentile(corr, 5):.3f}")
+        if pose_off is not None:  #motion models: live /odom pose per ping vs the one step 1 gave training
+            diff = np.abs(np.array(poses)[close] - pose_off[match[close]])
+            print(f"pose live vs offline: max {diff[:, :2].max() * 100:.1f} cm, {np.degrees(diff[:, 2].max()):.2f} deg")
 
 
 if __name__ == "__main__":

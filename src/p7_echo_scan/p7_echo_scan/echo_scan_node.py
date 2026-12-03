@@ -10,6 +10,7 @@ import time
 import numpy as np
 import rclpy
 from echo_core import config
+from nav_msgs.msg import Odometry
 from p7_interfaces.msg import MicRecordings
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
@@ -31,6 +32,9 @@ class EchoScanNode(Node):
         audio_qos = QoSProfile(reliability=ReliabilityPolicy.BEST_EFFORT, history=HistoryPolicy.KEEP_LAST, depth=200)
         self.create_subscription(MicRecordings, "recordings", self.on_audio, audio_qos)
         self.create_subscription(Temperature, "temperature", self.on_temperature, 10)
+        if self.scanner.motion:  #motion models: /odom of each ping (Spot's body pose, as in training)
+            self.create_subscription(Odometry, "odom", self.on_odom, 10)
+            self.get_logger().info(f"motion model (MOTION={self.scanner.motion}): needs /odom, without it pings are not moved")
         self.publisher = self.create_publisher(LaserScan, "echo_scan", 10)
         self.lock = threading.Lock()  #the audio buffer: written by on_audio, read by the worker
         self.scans = 0
@@ -41,6 +45,12 @@ class EchoScanNode(Node):
         with self.lock:
             self.scanner.add([r.first_sample for r in msg.recordings], [r.data for r in msg.recordings], stamp)
 
+    def on_odom(self, msg):
+        p, q = msg.pose.pose.position, msg.pose.pose.orientation
+        yaw = np.arctan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+        with self.lock:
+            self.scanner.odom.append((msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9, p.x, p.y, yaw))
+
     def on_temperature(self, msg):
         self.temperature_c = msg.temperature
 
@@ -49,12 +59,13 @@ class EchoScanNode(Node):
             newest = None
             with self.lock:
                 while (chirp := self.scanner.next_chirp()) is not None:
-                    newest = (self.scanner.sync(chirp), self.scanner.chirp_time(chirp))
+                    t = self.scanner.chirp_time(chirp)
+                    newest = (self.scanner.sync(chirp), t, self.scanner.pose_at(t))
             direct = self.scanner.direct() if newest else None
             if direct is None:
                 time.sleep(0.02)  #no new ping, or still warming up (first per-mic templates)
                 continue
-            self.publish(*newest, self.scanner.scan(newest[0], direct, self.temperature_c))
+            self.publish(*newest[:2], self.scanner.scan(newest[0], direct, self.temperature_c, newest[2]))
 
     def publish(self, ping, t, scan):
         ranges, sigma = scan

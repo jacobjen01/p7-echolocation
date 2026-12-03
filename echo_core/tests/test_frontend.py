@@ -42,3 +42,18 @@ def test_point_reflector():
     bin_m = (config.RANGE_MAX_M - config.RANGE_MIN_M) / config.N_RANGE_BINS
     assert abs(config.DIRECTION_MIN_DEG + direction * config.DIRECTION_STEP_DEG - 10.0) <= config.DIRECTION_STEP_DEG / 2
     assert abs(config.RANGE_MIN_M + (range_bin + 0.5) * bin_m - 1.5) <= 0.02
+
+
+def test_motion_compensate():
+    #Robot 0.3 m further along x and turned 11.25 deg (2 rows) since the old ping: the old echo must move onto the new one
+    from echo_core.frontend import RANGES_M, motion_compensate
+    yaw = np.radians(2 * config.DIRECTION_STEP_DEG)
+    ahead = round(-config.DIRECTION_MIN_DEG / config.DIRECTION_STEP_DEG)  #row of 0 deg
+    images = np.zeros((2, config.N_DIRECTIONS, config.N_RANGE_BINS), np.float32)
+    wall = np.argmin(np.abs(RANGES_M - 2.0))
+    images[0, ahead, wall] = 1  #newest: wall 2 m straight ahead
+    images[1, ahead + 2, np.argmin(np.abs(RANGES_M - 2.3))] = 1  #old: 0.3 m further, 2 rows to the left (robot turned left since)
+    poses = np.array([[1.0, 0.0, yaw], [1.0 - 0.3 * np.cos(yaw), -0.3 * np.sin(yaw), 0.0]])
+    out = motion_compensate(images, poses)
+    assert out[1, ahead, wall - 1:wall + 2].max() == 1  #within 1 bin: both ranges are rounded to bins
+    assert motion_compensate(images, np.full((2, 3), np.nan)) is images
