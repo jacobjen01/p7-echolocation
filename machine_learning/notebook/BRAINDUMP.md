@@ -328,6 +328,12 @@ state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 
   live.launch.py. `/echo_scan_loose` (training thresholds 0.3 m + 0.05/m) reports ~15-19 directions vs ~11 but
   takes in a lot of junk (user): strict 0.2 m stays. Kept running for the study advisor. Foxglove whitelist is now
   `/echo_scan.*`; layout `src/p7_echo_scan/foxglove_layout_compare.json` (branch jetson-live).
+- 2026-12-03 afternoon (new place, smoke test): the map stayed empty because Spot's odom had Spot at (-36, 103) m,
+  outside the 100 m grid centred on the odom origin (Spot's odom starts where Spot booted). echo_map now centres
+  the grid on the first pose (Jetson commit 926f264), and live.launch.py has the snappy map settings (8c3b387).
+  Reset the map = restart echo_map: kill its PID (`docker exec p7-echolocation pgrep -f lib/p7_echo_scan/echo_map`), then
+  `docker exec -d p7-echolocation bash -c 'source ... && ros2 run p7_echo_scan echo_map --ros-args -p size_m:=100.0
+  -p publish_period_s:=0.2 -p free_logodds:=-0.7 -p max_logodds:=2.0'`. Jetson hotspot address is now 192.168.50.101.
 - Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
   `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
