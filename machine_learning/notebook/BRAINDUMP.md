@@ -308,7 +308,22 @@ Threshold baseline on the same tests: hallway ~9, cluttered_room ~11.5, walk_11 
   (nothing = inf) with sigma for the Kalman filter. Latency ~50 ms listening + 15-30 ms processing.
 - Step 5 already exports ONNX + a settings JSON for the node. No robot node exists in src/ yet.
 
-### Jetson: putting a new model on (to do 2026-12-02: walkval32)
+### Jetson: putting a new model on (walkval32 done 2026-12-03)
+
+**State 2026-12-03:** `~/p7-echo-scan` runs branch `jetson-live` = main + echo_map sends only the explored
+rectangle (0.05 m cells; from the old live working copy) + echo_scan reports nothing at +140.6..+157.5 deg
+(never trained, LiDAR blind there). Model walkval32 (md5 a790a50, sigma 0.2 m flat as before). The old live
+state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 64aug model copied to
+`models/echo_unet_64aug_live_20261203`. The team's stopped container was renamed `p7-echolocation-team-20261130`
+(only one container may be called p7-echolocation; `docker rename` back if they need it).
+- Checked: 10.0 Hz on TensorRT with FASTDDS UDPv4 (no dropped pings), /echo_map 105 x 76 cells in a room.
+  Standing still walkval32 and 64aug report about as much (0-12 of 64 directions per scan, same spot, run side
+  by side): few reports come from the place and the strict sigma, not the model.
+- Second scanner for A/B tests, without stopping the launch (audio is best effort, cannot block the recorder):
+  `ros2 run p7_echo_scan echo_scan --ros-args -r __node:=echo_scan_b -r echo_scan:=echo_scan_b -p model_dir:=<dir>`
+- Launch: source `/opt/rs_ws/install/setup.bash` in the same shell (not in `( )`), or realsense2_camera is missing.
+- Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
+  obstacles 54% -> 18%, so judge the rig by the map, not single scans. Needs Spot odometry when walking.
 
 - `ssh gr762@192.168.1.101`, only reachable when the robot is on. Teammates share it: check `who` first.
 - It runs the `machine-learning` branch, maybe with uncommitted live changes (echo_scan acceptance thresholds,
