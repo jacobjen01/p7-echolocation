@@ -1,0 +1,78 @@
+{
+  "configById": {
+    "3D!strict": {
+      "followTf": "mic_array",
+      "followMode": "follow-position",
+      "cameraState": {
+        "perspective": false,
+        "distance": 12,
+        "phi": 0,
+        "thetaOffset": 0,
+        "target": [0, 0, 0],
+        "targetOffset": [0, 0, 0],
+        "targetOrientation": [0, 0, 0, 1],
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "transforms": {},
+      "topics": {
+        "/echo_map": { "visible": true },
+        "/echo_scan": { "visible": true, "colorMode": "flat", "flatColor": "#ff3b30ff", "pointSize": 8, "decayTime": 1 }
+      },
+      "layers": {
+        "grid": {
+          "layerId": "foxglove.Grid",
+          "visible": true,
+          "frameId": "odom",
+          "size": 100,
+          "divisions": 100,
+          "lineWidth": 0.5,
+          "color": "#80808040",
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0],
+          "order": 1
+        }
+      }
+    },
+    "3D!loose": {
+      "followTf": "mic_array",
+      "followMode": "follow-position",
+      "cameraState": {
+        "perspective": false,
+        "distance": 12,
+        "phi": 0,
+        "thetaOffset": 0,
+        "target": [0, 0, 0],
+        "targetOffset": [0, 0, 0],
+        "targetOrientation": [0, 0, 0, 1],
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "transforms": {},
+      "topics": {
+        "/echo_map": { "visible": true },
+        "/echo_scan_loose": { "visible": true, "colorMode": "flat", "flatColor": "#ff9500ff", "pointSize": 8, "decayTime": 1 }
+      },
+      "layers": {
+        "grid": {
+          "layerId": "foxglove.Grid",
+          "visible": true,
+          "frameId": "odom",
+          "size": 100,
+          "divisions": 100,
+          "lineWidth": 0.5,
+          "color": "#80808040",
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0],
+          "order": 1
+        }
+      }
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": { "speed": 1 },
+  "layout": { "first": "3D!strict", "second": "3D!loose", "direction": "row", "splitPercentage": 50 }
+}
