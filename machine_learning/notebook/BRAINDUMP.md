@@ -352,6 +352,9 @@ state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 
   targets), warm-up 30 / 100 / 300 give the same results (walk_11 reports right 47.9 / 47.2 / 47.7%, walk_14
   71.0 / 71.2 / 71.9%, near found within 1 point). Image correlation with training also barely moves (0.93-0.97).
   The net copes with one or two mis-synced mics (mic-drop and sync-jitter augmentation). FIRST_TEMPLATES stays 30.
+  The numbers above are motion16. Live-chain baseline for walkval32 (the robot model) queued as CPU job 935024:
+  `~/claude_tmp/walkval32_replay_<job>.out`; scoring script `~/p7-live/src/p7_echo_scan/p7_echo_scan/replay_dbg.py`
+  (replay_bag + per-mic offsets + "vs LiDAR" line, AI-LAB only). Score new models the same way before the rig.
 - Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
   `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
