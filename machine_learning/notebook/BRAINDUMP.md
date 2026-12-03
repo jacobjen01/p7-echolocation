@@ -334,6 +334,10 @@ state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 
   Reset the map = restart echo_map: kill its PID (`docker exec p7-echolocation pgrep -f lib/p7_echo_scan/echo_map`), then
   `docker exec -d p7-echolocation bash -c 'source ... && ros2 run p7_echo_scan echo_map --ros-args -p size_m:=100.0
   -p publish_period_s:=0.2 -p free_logodds:=-0.7 -p max_logodds:=2.0'`. Jetson hotspot address is now 192.168.50.101.
+  Spot's odom z also drifts (mic_array at z -1.4 m there): the map drawn at z 0 covered the scan dots in the top
+  view. The map is now drawn 2 cm under the robot's latest height (Jetson commit after 926f264).
+  Smoke-room bag: `rosbags/smoke_20261203_1` (team topics + /odom + /echo_scan, /echo_scan_loose, /echo_map; Spot
+  cameras sent nothing: "System cannot generate image data", RealSense colour off).
 - Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
   `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
