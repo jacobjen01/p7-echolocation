@@ -322,6 +322,14 @@ state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 
 - Second scanner for A/B tests, without stopping the launch (audio is best effort, cannot block the recorder):
   `ros2 run p7_echo_scan echo_scan --ros-args -r __node:=echo_scan_b -r echo_scan:=echo_scan_b -p model_dir:=<dir>`
 - Launch: source `/opt/rs_ws/install/setup.bash` in the same shell (not in `( )`), or realsense2_camera is missing.
+- Rig test 2026-12-03 with Spot odometry: walkval32 looks better than 64aug (user). Dots lagged 1-2 s when
+  turning = the map (published 1/s, a sure cell needed ~9 passing rays to clear). Map node restarted by hand with
+  publish_period_s 0.2, free_logodds -0.7, max_logodds 2.0 (stale cell gone in ~0.3 s): snappier. Not yet in
+  live.launch.py. `/echo_scan_loose` (training thresholds 0.3 m + 0.05/m) reports ~15-19 directions vs ~11 but
+  takes in a lot of junk (user): strict 0.2 m stays. Kept running for the study advisor. Foxglove whitelist is now
+  `/echo_scan.*`; layout `src/p7_echo_scan/foxglove_layout_compare.json` (branch jetson-live).
+- Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
+  `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
   obstacles 54% -> 18%, so judge the rig by the map, not single scans. Needs Spot odometry when walking.
 
