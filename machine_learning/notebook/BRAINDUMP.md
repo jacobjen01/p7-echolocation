@@ -341,6 +341,17 @@ state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 
   Smoke-room bag: `rosbags/smoke_20261203_1` (team topics + /odom + /echo_scan, /echo_scan_loose, /echo_map; Spot
   cameras sent nothing: "System cannot generate image data", RealSense colour off). 685 s, complete: 6824
   echo scans (10 Hz), 6842 LiDAR scans, 64133 audio blocks (94 Hz), odom, temperature. User: "a fantastic test".
+- Motion models on the robot (2026-12-03, laptop branch jetson-live f3d4257, not on the Jetson yet): echo_scan reads
+  MOTION from the export JSON (5_export writes it since 93d8136; ~/p7-exp's older code names it MOTION_COMPENSATE,
+  its 5_export patched by hand), subscribes /odom and moves the older pings as in training. Replay of walk_11 with
+  motion16 on AI-LAB (CPU job, `p7_echo_scan.replay_bag` with --session/--processed): live /odom pose per ping =
+  training pose exactly (0.0 cm, 0.00 deg). rawcomp32 can go on with just the model copy once this is pushed.
+- Live sync vs training sync (same replay): the live warm-up builds per-mic templates from the first 30 pings, and
+  some mics lock on a side peak for good (walk_11 mic 3 +19 samples, walk_14 mics 2/4/5 +11/+18/-87). From 100
+  pings: all within +-4. **But it does not matter**: scored against the LiDAR (replayed live scans vs the processed
+  targets), warm-up 30 / 100 / 300 give the same results (walk_11 reports right 47.9 / 47.2 / 47.7%, walk_14
+  71.0 / 71.2 / 71.9%, near found within 1 point). Image correlation with training also barely moves (0.93-0.97).
+  The net copes with one or two mis-synced mics (mic-drop and sync-jitter augmentation). FIRST_TEMPLATES stays 30.
 - Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
   `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
