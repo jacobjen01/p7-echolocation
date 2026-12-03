@@ -21,15 +21,15 @@ class EchoGrid:
     def __init__(self, size_m=20.0, resolution_m=0.05):
         self.res = resolution_m
         self.n = round(size_m / resolution_m)
-        self.origin = -size_m / 2  #grid centred on the odom origin
+        self.x0 = self.y0 = -size_m / 2  #grid corner in odom (centred on the odom origin; echo_map moves it to the first pose)
         self.logodds = np.zeros((self.n, self.n), np.float32)  #[row = y, column = x]
         self.seen = np.zeros((self.n, self.n), bool)
         self.l_free, self.l_max = L_FREE, L_MAX  #echo_map parameters free_logodds, max_logodds
 
     def cells(self, x, y):
         #-> flat cell index of each point, and whether it is on the grid
-        col = np.floor((x - self.origin) / self.res).astype(int)
-        row = np.floor((y - self.origin) / self.res).astype(int)
+        col = np.floor((x - self.x0) / self.res).astype(int)
+        row = np.floor((y - self.y0) / self.res).astype(int)
         ok = (col >= 0) & (col < self.n) & (row >= 0) & (row < self.n)
         return row * self.n + col, ok
 
