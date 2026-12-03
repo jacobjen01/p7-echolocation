@@ -61,6 +61,11 @@ class EchoGrid:
         self.seen.ravel()[cells] = True
 
     def occupancy(self):
-        #-> int8 [n, n]: 0-100 = probability occupied, -1 = never seen (nav_msgs/OccupancyGrid convention)
-        p = 100 / (1 + np.exp(-self.logodds))
-        return np.where(self.seen, np.round(p), -1).astype(np.int8)
+        #-> int8 grid of the seen rectangle only (0-100 = probability occupied, -1 = never seen, nav_msgs/OccupancyGrid
+        #convention) and its first row and column: the message grows with the explored area, not the reserved one
+        rows, cols = np.flatnonzero(self.seen.any(axis=1)), np.flatnonzero(self.seen.any(axis=0))
+        if len(rows) == 0:
+            return np.full((1, 1), -1, np.int8), 0, 0
+        box = np.s_[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+        p = 100 / (1 + np.exp(-self.logodds[box]))
+        return np.where(self.seen[box], np.round(p), -1).astype(np.int8), rows[0], cols[0]

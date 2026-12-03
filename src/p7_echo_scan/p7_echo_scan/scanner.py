@@ -25,6 +25,7 @@ BUFFER_S = 4.0  #audio kept per mic; shifted in 1 s steps, not on every block (c
 HISTORY = 100  #pings the sync looks back over (offline: the whole session)
 FIRST_TEMPLATES = 30  #pings before the first per-mic templates; no scans before that (training used per-mic templates)
 TEMPLATES_EVERY = 100  #pings between template refreshes
+UNTRAINED_DEG = (140.0, 158.0)  #the rig's poles hide these directions from the LiDAR: never labelled, never trained -> report nothing
 HEAD = round(config.DIRECT_SEARCH_S * FS) + len(TEMPLATE) + round(config.DIRECT_TEMPLATE_EXTRA_S * FS)  #direct chirp part
 
 
@@ -49,6 +50,8 @@ class EchoScanner:
         self.net = onnxruntime.InferenceSession(onnx_path, options, providers=[
             ("TensorrtExecutionProvider", trt), ("CUDAExecutionProvider", {"use_tf32": 0}), "CPUExecutionProvider"])
         self.device = self.net.get_providers()[0]
+        directions = self.settings["DIRECTION_MIN_DEG"] + self.settings["DIRECTION_STEP_DEG"] * np.arange(self.settings["N_DIRECTIONS"])
+        self.untrained = (directions >= UNTRAINED_DEG[0]) & (directions <= UNTRAINED_DEG[1])  #(64,)
         self.window = round(config.PING_WINDOW_S * FS)
         self.before = round(PRE_CHIRP_S * FS)
         self.buffer = np.zeros((config.N_MICS, round(BUFFER_S * FS)), dtype=np.int16)
@@ -149,7 +152,7 @@ class EchoScanner:
         q = p[:, :n] / np.maximum(p[:, :n].sum(axis=1, keepdims=True), 1e-12)
         mean = q @ RANGES_M
         sigma = np.sqrt((q * (RANGES_M - mean[:, None]) ** 2).sum(axis=1))
-        valid = ~nothing & (sigma <= self.settings["SIGMA_REJECT_M"] + self.settings["SIGMA_REJECT_PER_M"] * mean)
+        valid = ~nothing & (sigma <= self.settings["SIGMA_REJECT_M"] + self.settings["SIGMA_REJECT_PER_M"] * mean) & ~self.untrained
         return np.where(valid, RANGES_M[p[:, :n].argmax(axis=1)], np.inf), sigma
 
     def chirp_time(self, chirp):

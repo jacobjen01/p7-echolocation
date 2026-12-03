@@ -48,10 +48,12 @@ class EchoMapNode(Node):
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.header.frame_id = self.map_frame
         msg.info.resolution = self.grid.res
-        msg.info.width = msg.info.height = self.grid.n
-        msg.info.origin.position.x = msg.info.origin.position.y = self.grid.origin
+        occupancy, row, col = self.grid.occupancy()  #only the explored rectangle
+        msg.info.height, msg.info.width = occupancy.shape
+        msg.info.origin.position.x = self.grid.origin + col * self.grid.res
+        msg.info.origin.position.y = self.grid.origin + row * self.grid.res
         msg.info.origin.orientation.w = 1.0
-        msg.data = array.array('b', self.grid.occupancy().tobytes())  #a list of 160,000 ints is slow in rclpy
+        msg.data = array.array('b', occupancy.tobytes())  #a list of 160,000 ints is slow in rclpy
         self.publisher.publish(msg)
 
 
