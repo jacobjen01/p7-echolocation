@@ -360,6 +360,23 @@ state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 
   hallway 31.0 / cluttered_room 26.1 / walk_11 14.4 (walkval32 31.2 / 23.3 / 15.6), missed near 25.0 / 67.2 / 58.3%
   (base16 25.3 / 69.5 / 57.2). Val showed 3-5 points fewer missed near obstacles; on the test places it is within
   noise. Wait for seed1_32 before calling it. ONNX exported (export/), live replay queued as near32_replay.
+- **Results 2026-12-03 evening** (test score / missed near; range error cm), hallway, cluttered_room, walk_11:
+  slant32 (run 20261203-171444-32ch, ~/p7-exp2) 29.3/26.7, 23.5/69.5, 13.4/62.3; range 33/34/38 (best).
+  rawcomp32 (20261203-191145-32ch, ~/p7-exp2, JSON MOTION 2) 30.5/25.7, 24.4/67.4, 15.4/53.4 (fewest missed walking).
+  near64 trained (best val 30.9, highest so far), its after job died on ailab-l4-04 ("unknown userid", cluster
+  side): resubmitted with --exclude=ailab-l4-04 (job 935086).
+- Live replay through the robot code (reports right / obstacles found / near found, walk_11 test | walk_14 val):
+
+| model | walk_11 | walk_14 |
+|---|---|---|
+| walkval32 (robot) | 46.9 / 18.4 / 44.0 | 67.0 / 42.1 / 69.0 |
+| near32 | 46.9 / 16.7 / 39.6 | 67.7 / 40.2 / 69.2 |
+| slant32 | **55.8** / 15.7 / 39.4 | **74.4** / 37.1 / 64.7 |
+| rawcomp32 | 48.8 / 18.4 / **44.6** | 68.4 / 42.0 / **71.0** |
+| motion16 | 47.9 / 17.0 / 41.1 | 71.0 / 41.9 / 69.7 |
+
+  Same picture as offline: slant32 = fewer but much more trustworthy reports (+7-9 points right), finds less;
+  rawcomp32 = as good or slightly better than walkval32 on everything; the robot's MOTION 2 path works live.
 - Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
   `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
