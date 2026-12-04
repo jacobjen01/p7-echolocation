@@ -1,0 +1,39 @@
+
+moving_4_1: 556 scans, 33982 scored directions, 19939 with an obstacle within 5 m. Thresholds tuned on moving_1_1, moving_2_1, moving_3_1, standing_still_1_1, standing_still_2_1, standing_still_3_1
+
+                              score   found  precision  wrong reports       wrong       range error
+                                                             per scan  directions     mean / median
+network                       27.3%   28.0%      91.5%            0.9       42.4%          9 / 3 cm
+first echo, tuned              7.9%   19.8%      11.6%           54.0       88.4%       109 / 63 cm
+first echo, best case         12.6%   25.8%      19.8%           37.4       69.1%        76 / 38 cm
+strongest echo, tuned          9.8%   24.1%      14.1%           52.5       85.9%        85 / 45 cm
+strongest echo, best case     10.5%   23.1%      16.3%           42.5       73.9%        81 / 46 cm
+CFAR, tuned                    9.2%   21.0%      14.1%           45.7       80.0%       107 / 53 cm
+CFAR, best case               10.5%   21.9%      16.8%           38.9       74.6%        86 / 45 cm
+Classical settings: first echo, tuned: 1 ping(s), background none; first echo, best case: 4 ping(s), background per pixel; strongest echo, tuned: 4 ping(s), background per range; strongest echo, best case: 1 ping(s), background per range; CFAR, tuned: 4 ping(s), background per range; CFAR, best case: 1 ping(s), background per range
+
+How much lower is the network's error? (negative = higher; [95 % interval])
+against                              wrong directions          range error, where both report
+first echo, tuned                        52% [45, 58]              79% [72, 84]  (41 -> 9 cm)
+first echo, best case                    39% [30, 46]              71% [58, 79]  (25 -> 7 cm)
+strongest echo, tuned                    51% [43, 57]              76% [63, 85]  (37 -> 9 cm)
+strongest echo, best case                43% [34, 50]              80% [67, 87]  (39 -> 8 cm)
+CFAR, tuned                              47% [39, 54]              79% [72, 85]  (41 -> 9 cm)
+CFAR, best case                          43% [34, 51]              77% [66, 84]  (34 -> 8 cm)
+
+Obstacles found with no more wrong reports than the network (0.9 per scan): network 28.0%, first echo 0.1%, strongest echo 0.1%, CFAR 1.4%
+
+Obstacles found, by distance     0-1 m    1-2 m    2-3 m    3-4 m    4-5 m
+network                          54.7%    36.1%    12.7%     8.2%     0.2%
+first echo, tuned                40.2%    27.9%     8.1%     0.0%     0.0%
+first echo, best case            36.8%    33.4%    17.9%    18.8%     5.2%
+strongest echo, tuned            16.7%    36.9%    21.5%    21.8%    16.5%
+strongest echo, best case        16.0%    37.8%    21.5%    20.5%     9.8%
+CFAR, tuned                      35.1%    32.1%     7.7%     8.1%     0.6%
+CFAR, best case                  31.3%    33.9%    12.3%    10.6%     1.9%
+
+score = hits / (obstacles + reports - hits), as score_pct in training: neither silence nor guessing helps.
+found = obstacles reported at the right range. precision = reports that are right.
+wrong directions = missed, reported at the wrong range, or reported where there is nothing.
+range error in the first table covers only what each method reports, so a method that stays silent when unsure looks better.
+Saved /scratch/res/moving_4_1_methods.json

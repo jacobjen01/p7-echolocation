@@ -27,7 +27,7 @@ from echo_core.frontend import RANGES_M
 HIT_TOLERANCE_M, HIT_TOLERANCE_PER_M = 0.10, 0.05  #as in machine_learning/config.py
 BLIND_FRACTION = 0.8  #directions with more LiDAR beams than this without return are not scored (same file)
 CFAR_GUARD, CFAR_TRAIN = 5, 40  #range bins, as cfar_image in machine_learning/echo_ml/metrics.py
-N_THRESHOLDS = 60
+N_THRESHOLDS, N_LOW_THRESHOLDS = 60, 20
 BLOCK_PINGS = 50  #bootstrap in blocks of 5 s: neighbouring pings are near-copies
 FIRST_BIN = int(np.searchsorted(RANGES_M, BLOCKED_M))
 
@@ -108,6 +108,13 @@ class Reader:
 METHODS = ("first echo", "strongest echo", "CFAR")
 
 
+def thresholds(peaks):
+    #From 0 (the typical background of every image) to reporting nearly nowhere. The low end matters: below the weakest
+    #peak every direction reports, but "first echo" and CFAR still pick a nearer bin the lower the threshold is.
+    low = np.linspace(0.0, max(float(peaks.min()), 0.0), N_LOW_THRESHOLDS, endpoint=False)
+    return np.unique(np.concatenate([low, np.quantile(peaks, np.linspace(0.0, 0.995, N_THRESHOLDS))]))
+
+
 def counts(ranges, data):
     #Per ping [N] numbers of: obstacles, reports, hits, right directions, scored directions, reports where there is nothing
     target, scored = data["target"], data["scored"]
@@ -142,13 +149,33 @@ def sweep(method, data):
     for pings in data["images"]:
         for background in BACKGROUNDS:
             reader = Reader(method, prepare(data, pings, background))
-            for threshold in np.unique(np.quantile(reader.peak[data["scored"]], np.linspace(0.0, 0.995, N_THRESHOLDS))):
+            for threshold in thresholds(reader.peak[data["scored"]]):
                 out.append((pings, background, float(threshold), summary(reader.read(threshold), data)))
     return out
 
 
 def best(swept):
     return max(swept, key=lambda s: np.nan_to_num(s[3]["score_pct"]))[:3]
+
+
+def tune(bags):
+    #Settings per method with the best score over several bags together (list of load() results), one common threshold
+    chosen = {}
+    for method in METHODS:
+        top = -1.0
+        for pings in bags[0]["images"]:
+            for background in BACKGROUNDS:
+                readers = [Reader(method, prepare(d, pings, background)) for d in bags]
+                peaks = np.concatenate([r.peak[d["scored"]] for r, d in zip(readers, bags)])
+                for threshold in thresholds(peaks):
+                    total = {}
+                    for r, d in zip(readers, bags):
+                        for k, v in counts(r.read(threshold), d).items():
+                            total[k] = total.get(k, 0) + int(v.sum())
+                    score = ratio(total["hits"], total["obstacles"] + total["reports"] - total["hits"])
+                    if score > top:
+                        top, chosen[method] = score, (pings, background, float(threshold))
+    return chosen
 
 
 def lower_pct(network, classical):
@@ -199,18 +226,14 @@ def found_by_ring(ranges, data):
 def main():
     parser = argparse.ArgumentParser(description="Network against classical reading of the echo image.")
     parser.add_argument("bag", help="test bag")
-    parser.add_argument("--tune", help="another bag to pick the classical thresholds on (without it: only the best case)")
+    parser.add_argument("--tune", nargs="+", help="other bags to pick the classical settings on (without it: only the best case)")
     parser.add_argument("--model-dir", default=os.path.join(REPO, "models", "echo_unet"))
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "results"))
     args = parser.parse_args()
-    if args.tune and os.path.realpath(args.tune) == os.path.realpath(args.bag):
-        parser.error("--tune must be another bag than the test bag")
-    chosen = {}
-    if args.tune:
-        tune = load(args.tune, args.model_dir, args.threads)
-        chosen = {m: best(sweep(m, tune)) for m in METHODS}
-        del tune
+    if args.tune and os.path.realpath(args.bag) in map(os.path.realpath, args.tune):
+        parser.error("--tune must not contain the test bag")
+    chosen = tune([load(b, args.model_dir, args.threads) for b in args.tune]) if args.tune else {}
     report(args, chosen, load(args.bag, args.model_dir, args.threads))
 
 
@@ -222,6 +245,9 @@ def report(args, chosen, data):
     settings = {}
     for method in METHODS:
         swept = sweep(method, data)
+        if method in chosen:  #the tuned threshold lies between two of this bag's: the best case must not miss it
+            pings, background, threshold = chosen[method]
+            swept.append((pings, background, threshold, summary(Reader(method, prepare(data, pings, background)).read(threshold), data)))
         for kind, setting in (("tuned", chosen.get(method)), ("best case", best(swept))):
             if setting:
                 key = f"{method}, {kind}"
@@ -234,7 +260,7 @@ def report(args, chosen, data):
 
     n_scored, n_obstacles = int(data["scored"].sum()), int((data["scored"] & np.isfinite(data["target"])).sum())
     print(f"\n{name}: {len(network)} scans, {n_scored} scored directions, {n_obstacles} with an obstacle within "
-          f"{config.RANGE_MAX_M:g} m" + (f". Thresholds tuned on {os.path.basename(os.path.normpath(args.tune))}" if args.tune else ""))
+          f"{config.RANGE_MAX_M:g} m" + (f". Thresholds tuned on {', '.join(os.path.basename(os.path.normpath(b)) for b in args.tune)}" if args.tune else ""))
     print(f"\n{'':<27}{'score':>8}{'found':>8}{'precision':>11}{'wrong reports':>15}{'wrong':>12}{'range error':>18}")
     print(f"{'':<27}{'':>8}{'':>8}{'':>11}{'per scan':>15}{'directions':>12}{'mean / median':>18}")
     for key, s in rows.items():
@@ -270,7 +296,7 @@ def report(args, chosen, data):
     os.makedirs(args.out, exist_ok=True)
     path = os.path.join(args.out, f"{name}_methods.json")
     with open(path, "w") as f:
-        json.dump({"bag": name, "tune_bag": args.tune, "scans": len(network), "scored_directions": n_scored, "obstacles": n_obstacles,
+        json.dump({"bag": name, "tune_bags": args.tune, "scans": len(network), "scored_directions": n_scored, "obstacles": n_obstacles,
                    "methods": rows, "settings": settings, "network_against": comparisons,
                    "found_pct_at_network_wrong_reports": {"network": ml["found_pct"], **matched}, "found_pct_by_ring": rings}, f, indent=2)
     print(f"Saved {path}")

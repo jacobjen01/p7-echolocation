@@ -59,11 +59,24 @@ def pose_in_body(transforms, frame, body):
     return x, y, yaw
 
 
+def register(typestore, connection):
+    #Make the typestore know the connection's message type
+    from rosbags.typesys import get_types_from_msg
+    if connection.msgtype in typestore.fielddefs:
+        return
+    if connection.msgdef.data:
+        typestore.register(get_types_from_msg(connection.msgdef.data, connection.msgtype))
+        return
+    #bags exported by annotate_windows.py lack the definitions of our own messages: take them from the repo
+    for path in Path(REPO, "src", "p7_interfaces", "msg").glob("MicRecording*.msg"):
+        typestore.register(get_types_from_msg(path.read_text(), f"p7_interfaces/msg/{path.stem}"))
+
+
 def read_bag(bag, model_dir, threads, stacks=None):
     #-> echo scans (time, range [64], sigma [64]), LiDAR scans, odometry [M, 4] (time, x, y, yaw), static transforms, body frame
     #stacks: a list to also collect each echo scan's network input, float16 [pings, 64, 512], newest ping first (compare_methods.py)
     from rosbags.rosbag2 import Reader
-    from rosbags.typesys import Stores, get_types_from_msg, get_typestore
+    from rosbags.typesys import Stores, get_typestore
     typestore = get_typestore(Stores.ROS2_JAZZY)
     echo, lidar, odom, transforms, body = [], [], [], [], None
     scanner, last_stamp, temperature_c = None, None, 20.0
@@ -74,12 +87,7 @@ def read_bag(bag, model_dir, threads, stacks=None):
         if missing:
             raise SystemExit(f"{bag} has no {', '.join(sorted(missing))}: cannot be scored")
         for c in connections:
-            if c.msgtype not in typestore.fielddefs:
-                if c.msgdef.data:
-                    typestore.register(get_types_from_msg(c.msgdef.data, c.msgtype))
-                else:  #bags exported by annotate_windows.py lack the definitions of our own messages: take them from the repo
-                    for path in Path(REPO, "src", "p7_interfaces", "msg").glob("MicRecording*.msg"):
-                        typestore.register(get_types_from_msg(path.read_text(), f"p7_interfaces/msg/{path.stem}"))
+            register(typestore, c)
         for c, _, raw in reader.messages(connections=connections):
             msg = typestore.deserialize_cdr(raw, c.msgtype)
             if c.topic == "/temperature":

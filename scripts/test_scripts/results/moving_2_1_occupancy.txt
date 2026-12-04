@@ -1,0 +1,48 @@
+Replaying moving_2_1 ...
+
+moving_2_1: 375 echo scans, 10 cm cells. LiDAR truth: 1049 occupied, 5430 free cells
+
+Same cell
+echo occupied above      TP     FP     FN      TN   TP rate   FP rate  precision  no truth
+50 %                    349    714    700    4716     33.3%     13.1%      32.8%       156
+65 %                    341    589    708    4841     32.5%     10.8%      36.7%       142
+80 %                    272    370    777    5060     25.9%      6.8%      42.4%        90
+90 %                    247    274    802    5156     23.5%      5.0%      47.4%        66
+
+One cell (10 cm) off still counts as right
+echo occupied above      TP     FP     FN      TN   TP rate   FP rate  precision  no truth
+50 %                    567    456    482    4716     54.1%      8.8%      60.0%        79
+65 %                    556    337    493    4841     53.0%      6.5%      66.4%        69
+80 %                    458    189    591    5060     43.7%      3.6%      72.6%        41
+90 %                    438    119    611    5156     41.8%      2.3%      78.8%        26
+
+By distance, occupied above 50 %, same cell
+distance                 TP     FP     FN      TN   TP rate   FP rate  precision
+within 1 m              109    293     22    1810     83.2%     13.9%      27.1%
+within 2 m              207    505    147    3198     58.5%     13.6%      29.1%
+within 3 m              341    711    408    4065     45.5%     14.9%      32.4%
+within 4 m              348    714    630    4443     35.6%     13.8%      32.8%
+within 5 m              349    714    700    4716     33.3%     13.1%      32.8%
+only 1-2 m               98    212    125    1388     43.9%     13.2%      31.6%
+only 2-3 m              134    206    261     867     33.9%     19.2%      39.4%
+only 3-4 m                7      3    222     378      3.1%      0.8%      70.0%
+only 4-5 m                1      0     70     273      1.4%      0.0%     100.0%
+
+By distance, occupied above 50 %, one cell off still counts as right
+distance                 TP     FP     FN      TN   TP rate   FP rate  precision
+within 1 m              126    215      5    1810     96.2%     10.6%      48.7%
+within 2 m              261    347     93    3198     73.7%      9.8%      54.2%
+within 3 m              507    455    242    4065     67.7%     10.1%      59.3%
+within 4 m              556    456    422    4443     56.9%      9.3%      59.6%
+within 5 m              567    456    482    4716     54.1%      8.8%      60.0%
+only 1-2 m              135    132     88    1388     60.5%      8.7%      60.9%
+only 2-3 m              246    108    149     867     62.3%     11.1%      70.0%
+only 3-4 m               49      1    180     378     21.4%      0.3%      90.9%
+only 4-5 m               11      0     60     273     15.5%      0.0%     100.0%
+Distance = the closest the LiDAR was to the cell when it saw it.
+
+TP rate = share of LiDAR-occupied cells the echo map found. FP rate = share of LiDAR-free cells it wrongly filled.
+Precision = share of its scored occupied cells that are right. No truth = its occupied cells the LiDAR never saw, not scored.
+With one cell off allowed, TP counts LiDAR cells that were found and precision counts echo cells, so precision is not TP / (TP + FP).
+Saved /scratch/res/moving_2_1_occupancy.json
+Saved /scratch/res/moving_2_1_occupancy.png

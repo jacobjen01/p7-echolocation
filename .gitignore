@@ -14,3 +14,4 @@ data_collection_continuous/
 __pycache__/
 machine_learning/*.out
 spot.env
+bags_to_test_on/

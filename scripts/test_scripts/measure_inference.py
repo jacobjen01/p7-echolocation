@@ -76,6 +76,7 @@ def main():
     parser.add_argument("--scans", type=int, default=300, help="scans to measure (10 per second)")
     parser.add_argument("--threads", type=int, default=4, help="CPU threads of the network, as the node's parameter")
     parser.add_argument("--fast", action="store_true", help="do not wait between audio blocks")
+    parser.add_argument("--out", help="also save the numbers as this .json file")
     args = parser.parse_args()
     if args.scans < 1:
         parser.error("--scans must be at least 1")
@@ -169,6 +170,15 @@ def main():
     total = ms["total"][SKIP_SCANS:]
     print(f"  Scans over the 100 ms a 10 Hz chirp allows: {(total > 100).sum()} of {len(total)}")
     print(f"  CPU use: {cores:.2f} cores on average")
+    if args.out:
+        import json
+        with open(args.out, "w") as f:
+            json.dump({"machine": platform.machine(), "device": scanner.device, "bag": args.bag, "scans": len(total),
+                       "ram_process_peak_gb": proc_bytes("/proc/self/status", "VmHWM") / GB, "ram_system_peak_gb": ram.peak() / GB,
+                       "load_model_s": t2 - t1, "first_scan_ms": float(ms["total"][0]), "scans_over_100_ms": int((total > 100).sum()),
+                       "cpu_cores": cores,
+                       "ms": {k: {"median": float(np.median(v[SKIP_SCANS:])), "p95": float(np.percentile(v[SKIP_SCANS:], 95)),
+                                  "max": float(v[SKIP_SCANS:].max())} for k, v in ms.items()}}, f, indent=2)
 
 
 if __name__ == "__main__":

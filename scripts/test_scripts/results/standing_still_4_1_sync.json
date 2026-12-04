@@ -1,0 +1,122 @@
+{
+  "bag": "standing_still_4_1",
+  "limit_samples": 1.0,
+  "measurement_noise_samples": [
+    0.2322202016478675,
+    0.24587029852624243,
+    0.16880649013130614,
+    0.27061861130640913,
+    0.2473314908422572,
+    0.4381160144435842,
+    0.33709522637515854
+  ],
+  "usable_pct_per_mic": [
+    100.0,
+    100.0,
+    100.0,
+    100.0,
+    100.0,
+    98.11320754716981,
+    100.0
+  ],
+  "before_sync_largest_offset_median": 1751.75,
+  "perfect_sync": {
+    "pings": 583,
+    "pings_within_limit_pct": 42.19554030874786,
+    "largest_offset_median": 1.0781107773934944,
+    "largest_offset_95pct": 1.6320675244019325,
+    "largest_offset_max": 2.4102373788515177,
+    "pings_within_samples_pct": {
+      "1": 42.19554030874786,
+      "1.5": 89.36535162950257,
+      "2": 99.31389365351629,
+      "3": 100.0,
+      "5": 100.0,
+      "10": 100.0
+    },
+    "pairs_within_limit_95pct_of_pings": 4,
+    "pairs": 21,
+    "worst_pair": [
+      "mic5",
+      "mic6"
+    ],
+    "worst_pair_offset_95pct": 1.2567035072489237,
+    "error_std_per_mic": [
+      0.3711864529280326,
+      0.35357489547191656,
+      0.3224353859898388,
+      0.3838533160850417,
+      0.36824887619662944,
+      0.4801384439299653,
+      0.4136934051404478
+    ]
+  },
+  "syncs": {
+    "robot (live)": {
+      "pings": 583,
+      "pings_within_limit_pct": 17.495711835334475,
+      "largest_offset_median": 1.625,
+      "largest_offset_95pct": 3.375,
+      "largest_offset_max": 15.625,
+      "pings_within_samples_pct": {
+        "1": 17.495711835334475,
+        "1.5": 47.684391080617495,
+        "2": 71.01200686106347,
+        "3": 92.7958833619211,
+        "5": 98.62778730703259,
+        "10": 98.62778730703259
+      },
+      "pairs_within_limit_95pct_of_pings": 1,
+      "pairs": 21,
+      "worst_pair": [
+        "mic1",
+        "mic5"
+      ],
+      "worst_pair_offset_95pct": 3.1812499999999915,
+      "error_std_per_mic": [
+        0.4386521814343763,
+        0.6113026336740048,
+        0.5185769521024454,
+        0.7310988917435397,
+        0.3881134014687416,
+        1.8705972543972005,
+        0.4036906491765033
+      ],
+      "verdict": "FAIL"
+    },
+    "training (offline)": {
+      "pings": 583,
+      "pings_within_limit_pct": 14.57975986277873,
+      "largest_offset_median": 1.75,
+      "largest_offset_95pct": 2.875,
+      "largest_offset_max": 11.375,
+      "pings_within_samples_pct": {
+        "1": 14.57975986277873,
+        "1.5": 42.02401372212693,
+        "2": 69.81132075471697,
+        "3": 96.56946826758147,
+        "5": 98.62778730703259,
+        "10": 98.62778730703259
+      },
+      "pairs_within_limit_95pct_of_pings": 1,
+      "pairs": 21,
+      "worst_pair": [
+        "mic0",
+        "mic5"
+      ],
+      "worst_pair_offset_95pct": 2.75,
+      "error_std_per_mic": [
+        0.6186412865674934,
+        0.5789016342668936,
+        0.49565183078283154,
+        0.7016988273597167,
+        0.3838980464601729,
+        1.5099917097628799,
+        0.48304542838467274
+      ],
+      "verdict": "FAIL"
+    }
+  },
+  "drift_within_ping_samples": 0.029015913891325306,
+  "ping_steps_with_packet_jump_pct": 1.5463917525773196
+}

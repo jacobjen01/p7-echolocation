@@ -1,0 +1,22 @@
+{
+  "places": {
+    "1": "indoors: room with a whiteboard, opening to a corridor",
+    "2": "indoors: common room or kitchen with tables and stools",
+    "3": "indoors: small room, low panels with windows above",
+    "4": "outdoors: along brick walls in a courtyard"
+  },
+  "findings": [
+    "<b>The network beats the classical methods on all 8 bags.</b> Average score 25.0%, against 10.4% for the best classical method (first echo). It also scores higher than every classical method's best case on each bag.",
+    "<b>Its main strength is being right when it reports something.</b> Precision is 75% against 18%, with 4.6 wrong reports per scan instead of 50 (91% fewer). Where both report, its average range error is 22 cm instead of 49 cm (54% lower).",
+    "<b>It still misses most obstacles:</b> in a single scan it finds 27% of them at the right distance. It works best close by (52% within 1 m) and finds little beyond 2 m.",
+    "<b>The map is better than a single scan,</b> because many scans add up. While moving, it finds 94% of the occupied cells within 1 m and 57% within 5 m (same cell). Standing still it finds 32% within 5 m.",
+    "<b>The one-sample sync requirement is only partly met:</b> the live sync passes on 2 of 8 bags, the offline sync on 5 of 8. In most failed bags the typical offset is still only 1 to 2 samples.",
+    "<b>The live scanner went blind for about 19 seconds in moving 2</b> (about 35 to 54 s). The speaker chirped and the chirps are clear in the audio, but the scanner lost their rhythm and does not search for them again. That bag therefore has 375 scans instead of about 575. This can happen on the robot too."
+  ],
+  "speed_note": "<b>Do not use these times.</b> They were measured on a laptop on battery in power-saver mode, without a GPU. The same laptop took about 51 ms per scan the day before (bag continuous_67_1). The robot's own numbers must be measured on the Jetson with measure_inference.py. The RAM is for the CPU version; on the Jetson the GPU part comes on top.",
+  "limits": [
+    "The bags were recorded on 4 December 2026, after the model was made, so it was not trained on these recordings. Whether it was trained on other recordings from the same rooms is not known here.",
+    "The classical methods are three common ones with tuned settings. A more advanced classical method could do better.",
+    "Place descriptions come from looking at the robot's camera images."
+  ]
+}

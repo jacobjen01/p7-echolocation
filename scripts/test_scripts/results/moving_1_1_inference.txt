@@ -1,0 +1,28 @@
+Measuring 300 scans ...
+
+Machine   4b2172421718 (x86_64), onnxruntime 1.32.0
+Network   /home/p7-echolocation/models/echo_unet on CPUExecutionProvider
+          NOTE: no GPU in use, these are not the robot's numbers
+Input     bags_to_test_on/moving_1_1, recording speed
+
+RAM (GB), Python + onnxruntime + model    now     peak
+  this process (RSS), after loading      0.17
+  this process (RSS), while scanning     0.33     0.33
+  whole system, after loading            0.13
+  whole system, while scanning          -0.11     0.28
+  Whole system = drop in free RAM since the start. Includes GPU memory on the Jetson, but also
+  anything other programs did meanwhile. On the Jetson, use this one with nothing else starting or stopping.
+
+Start-up, once (s)
+  load libraries 0.17, load model 0.41 (TensorRT builds its engine the first time, then caches it)
+  first scan 0.480
+
+Time per scan (ms), 300 scans       median     mean      95%      max
+  buffer audio, find chirp            9.7     10.0     16.1     18.7
+  sync mics                          24.7     23.5     29.0     73.1
+  audio -> image                     66.5     58.7     79.1     83.3
+  network (onnxruntime)             109.1    109.8    115.6    161.7
+  logits -> scan                      1.2      1.2      1.4      1.7
+  TOTAL                             211.8    203.3    229.6    251.3
+  Scans over the 100 ms a 10 Hz chirp allows: 300 of 300
+  CPU use: 3.98 cores on average

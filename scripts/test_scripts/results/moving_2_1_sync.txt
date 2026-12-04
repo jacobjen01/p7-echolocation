@@ -1,0 +1,50 @@
+Replaying moving_2_1 ...
+Running the offline sync ...
+Measuring the direct chirps ...
+
+moving_2_1: 375 pings in 1 unbroken part(s), 7 mics, limit 1 sample
+Chirps that could be measured, per mic: [ 99  99  98 100  99  98  98] %
+Accuracy of this measurement, per mic:  [0.18 0.22 0.16 0.21 0.22 0.2  0.28] samples (standard deviation)
+
+BEFORE the sync (expected, not judged): largest offset between two mics, median 310, max 410 samples
+AFTER the sync (judged):
+A perfect sync (right to the nearest sample) would score here: 56% of pings within 1 sample, largest offset 95% 1.4 samples
+
+robot (live) sync: FAIL
+  Pings where every pair of mics is within 1 sample: 12.9%
+  Largest offset between two mics, per ping: median 1.8, 95% 376.4, max 382.9 samples
+  Pings within 1 samples: 13%, 1.5 samples: 36%, 2 samples: 60%, 3 samples: 80%, 5 samples: 87%, 10 samples: 87%
+  Pairs within 1 sample in at least 95% of pings: 0 of 21. Worst pair mic2-mic3: 371.7 samples (95%)
+  Mean error per mic over time (samples), all mics' shared shift removed:
+    pings             mic0   mic1   mic2   mic3   mic4   mic5   mic6
+    0-45               0.5   -0.3   -1.3    0.1    0.3   -0.0   -0.0
+    46-92              0.3   -0.4   -1.4    0.0    0.1    0.2    0.0
+    93-138            -0.1    0.2   -0.2   -0.8   -0.0    0.5    0.1
+    139-185           -0.0   -0.1    0.9   -0.5    0.1    0.0    0.0
+    186-232           -0.1   -0.0    0.4    0.1   -0.1   -0.0   -0.2
+    233-278            0.0   -0.2    0.5    0.0   -0.2    0.3   -0.4
+    279-325            0.1   -0.1   -5.6   -7.7    0.0   -0.1   -0.4
+    326-372            1.6    4.4 -228.2  -61.6  -17.2    0.3  -48.4
+
+training (offline) sync: FAIL
+  Pings where every pair of mics is within 1 sample: 43.2%
+  Largest offset between two mics, per ping: median 1.1, 95% 379.2, max 398.1 samples
+  Pings within 1 samples: 43%, 1.5 samples: 79%, 2 samples: 86%, 3 samples: 87%, 5 samples: 87%, 10 samples: 87%
+  Pairs within 1 sample in at least 95% of pings: 0 of 21. Worst pair mic0-mic1: 379.1 samples (95%)
+  Mean error per mic over time (samples), all mics' shared shift removed:
+    pings             mic0   mic1   mic2   mic3   mic4   mic5   mic6
+    0-45               0.2    0.4   -0.6   -0.2    0.2   -0.3    0.4
+    46-92              0.0    0.3   -0.3   -0.1    0.1   -0.4    0.2
+    93-138             0.0    0.2   -0.1   -0.0    0.1   -0.3   -0.1
+    139-185            0.0    0.1   -0.1   -0.3    0.1    0.1    0.1
+    186-232           -0.1    0.0    0.1   -0.1    0.1    0.1   -0.2
+    233-278           -0.1    0.0    0.4   -0.2    0.0    0.3   -0.2
+    279-325            7.9   -0.1    0.6   -0.2   -0.2    8.5   -0.2
+    326-372          237.3   -3.1   20.0  -22.5   -2.2  251.4  -25.1
+
+Within one ping, up to a 5 m echo (29 ms): clock drift adds at most 0.03 samples between two mics.
+Between 1.3% of neighbouring pings a mic jumped by whole USB packets (384 samples). If that falls between chirp and echo
+(about 29% of the time), that ping's echoes are off by 384 samples or more, whatever the sync does.
+
+A constant offset between mics is not visible here and counts as 0, so the real offsets can only be larger.
+Saved /scratch/res/moving_2_1_sync.json
