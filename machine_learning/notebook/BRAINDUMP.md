@@ -409,9 +409,20 @@ state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 
   runs are mostly real walls seen nearly square-on and close obstacles; the arc reports are not in long
   same-range runs (gaps or a few cm of spread break them). Matches the earlier live_check_1 result
   (flat-wall leakage filter lowered the score). Do not retry.
-- What does work against arcs: the map with motion (an arc moves with the robot, a wall stays). Not yet tried:
-  label slanted walls (> 60 deg) as "nothing" in training (the honest label: that wall cannot be heard there),
-  costs the 16-23% right grazing reports.
+- What does work against arcs: the map with motion (an arc moves with the robot, a wall stays).
+- Per 15 deg band (live replay, reports right walk_11 / walk_14, walkval32; slant64 the same within 3 points):
+  0-15: 69 / 87%, 15-30: 63 / 82%, 30-45: 46 / 69%, **45-60: 29 / 40%**, 60-90: 22 / 16%. Arc reports 0.3-0.5%,
+  3-4%, 9-10%, 9-12%, 9-12%. Past 45 deg most reports are wrong; 45-90 holds about half of all arc reports.
+- **Training-label test queued**: `ECHO_NOTHING_ABOVE_DEG=45` (config.NOTHING_ABOVE_DEG, data.py, commit 4b43648 on
+  experiments): walls hit at more than 45 deg get the label "nothing" in training only (15% of the training wall
+  labels; > 60 deg would be 5.3%). Checked on the real data (~/claude_tmp/nothing_check.py): only those labels
+  change, val untouched. Run nothing45_32 (32 ch, 60 epochs) 935129 / 935130 from ~/p7-exp3. Judge it by the
+  band replay (arc share and right % per band) and near found, against walkval32 / seed1_32.
+
+### rawcomp32 seed 1 (2026-12-04): the walking gain does not hold
+rawcomp32_s1 (run 20261204-055348-32ch, ~/p7-exp2, best val 26.5): test 28.3/27.7, 22.3/67.4, 14.2/**60.5**
+(score / missed near). Seed 0 had walk_11 missed 53.4. The two seeds differ by 7 points, so rawcomp32's 4-point
+walking gain was noise. **Raw + compensated stack: no proven gain**; slant64's lead is also from one seed only.
 - Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
   `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
