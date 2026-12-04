@@ -67,6 +67,8 @@ SEED = int(os.environ.get("ECHO_SEED", 0))  #same seed, same run
 NEAR_WEIGHT = float(os.environ.get("ECHO_NEAR_WEIGHT", 1.0))  #loss weight of obstacles closer than NEAR_OBSTACLE_M (1 = as the rest)
 SLANT_WEIGHT = float(os.environ.get("ECHO_SLANT_WEIGHT", 1.0))  #loss weight of walls hit at more than SLANT_DEG (mirror: no echo back)
 SLANT_DEG = 30.0  #incidence angle from a line fit through the LiDAR points (make_incidence.py), 0 = square-on
+NOTHING_ABOVE_DEG = float(os.environ.get("ECHO_NOTHING_ABOVE_DEG", 0))  #> 0: walls hit at more than this are labelled
+#"nothing" in training, the chirp mirrors away and the net cannot hear them there (reports were arcs). 0 = off
 INCIDENCE_DIR = os.path.join(DATA_DIR, "incidence")  #<session>.npy from make_incidence.py
 AUGMENT_GAIN_STD = 0.5  #random constant added to the log image = gain change, image units
 AUGMENT_NOISE_STD = 0.05  #random noise per pixel, image units

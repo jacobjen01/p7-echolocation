@@ -66,11 +66,11 @@ def session_poses(session, n_pings):
     return pose if len(pose) == n_pings else np.full((n_pings, 3), np.nan, np.float32)
 
 
-def session_slant(session, n_pings):
-    #Walls hit at more than SLANT_DEG per ping and direction, from make_incidence.py -> bool (n, 64); all False if missing
+def session_incidence(session, n_pings):
+    #Wall incidence angle per ping and direction, deg, from make_incidence.py -> float16 (n, 64); all 0 if missing.
+    #Corners, clutter and no fit are stored as 0: they count as square-on
     path = os.path.join(config.INCIDENCE_DIR, f"{session}.npy")
-    incidence = np.load(path) if os.path.exists(path) else np.zeros((n_pings, config.N_DIRECTIONS), np.float16)
-    return incidence > config.SLANT_DEG  #corners, clutter and no fit are stored as 0: count fully
+    return np.load(path) if os.path.exists(path) else np.zeros((n_pings, config.N_DIRECTIONS), np.float16)
 
 
 def write_processed(path, image, target_bin, mask, location, session):
@@ -92,7 +92,8 @@ class EchoDataset(torch.utils.data.Dataset):
     #A DataLoader groups the pings into batches. augment=True for training only.
 
     def __init__(self, locations, augment=False):
-        parts, targets, masks, names, sessions, poses, slants = [], [], [], [], [], [], []
+        use_incidence = config.SLANT_WEIGHT != 1.0 or config.NOTHING_ABOVE_DEG > 0
+        parts, targets, masks, names, sessions, poses, incidences = [], [], [], [], [], [], []
         for path in sorted(glob.glob(os.path.join(config.PROCESSED_DIR, "*.h5"))):
             if "_aug" in os.path.basename(path) and not augment:
                 continue  #raw-audio copies from step 2 --augment: training only, never val or test
@@ -110,7 +111,7 @@ class EchoDataset(torch.utils.data.Dataset):
                 targets.append(f["target_bin"][:])
                 masks.append(f["mask"][:])
                 poses.append(session_poses(f.attrs["session"], len(targets[-1])))
-                slants.append(session_slant(f.attrs["session"], len(targets[-1])) if config.SLANT_WEIGHT != 1.0 else None)
+                incidences.append(session_incidence(f.attrs["session"], len(targets[-1])) if use_incidence else None)
                 names += [f.attrs["location"]] * len(targets[-1])
                 sessions += [f.attrs["session"]] * len(targets[-1])
         if not parts:
@@ -126,7 +127,7 @@ class EchoDataset(torch.utils.data.Dataset):
         self.sessions = np.array(sessions)  #(N,), session file name of each ping
         self.poses = np.concatenate(poses)  #(N, 3) odom x, y, yaw; NaN without /odom
         self.augment = augment
-        self.slant = np.concatenate(slants) if config.SLANT_WEIGHT != 1.0 else None  #(N, 64) wall hit at > SLANT_DEG
+        self.incidence = np.concatenate(incidences) if use_incidence else None  #(N, 64) wall incidence, deg
         #Previous ping in the same session; the first ping of a session repeats itself.
         #shortcut: ignores dropped pings, so a gap can make "previous" a few 100 ms older.
         starts = np.cumsum([0] + [len(t) for t in targets[:-1]])
@@ -154,9 +155,13 @@ class EchoDataset(torch.utils.data.Dataset):
             image = np.concatenate([image, motion_compensate(image, self.poses[pings])[1:]])  #raw stack + moved older pings
         image = torch.from_numpy(image)
         target_bin, mask = torch.from_numpy(self.target_bin[i]), torch.from_numpy(self.mask[i])
-        if self.augment and self.slant is not None:
-            #training loss weight instead of the bool mask: slanted walls count less (masked_soft_cross_entropy takes floats)
-            mask = mask.float() * torch.where(torch.from_numpy(self.slant[i]), config.SLANT_WEIGHT, 1.0)
+        if self.augment and self.incidence is not None:  #training only: val and test stay scored against the LiDAR
+            incidence = torch.from_numpy(self.incidence[i].astype(np.float32))
+            if config.NOTHING_ABOVE_DEG > 0:  #wall mirrors the chirp away: "nothing" is what the net can hear
+                target_bin = torch.where(incidence > config.NOTHING_ABOVE_DEG, config.NOTHING_CLASS, target_bin)
+            if config.SLANT_WEIGHT != 1.0:
+                #training loss weight instead of the bool mask: slanted walls count less (masked_soft_cross_entropy takes floats)
+                mask = mask.float() * torch.where(incidence > config.SLANT_DEG, config.SLANT_WEIGHT, 1.0)
         if self.augment:
             #Image-level only. Raw-audio augmentation belongs in step 2.
             image = image + config.AUGMENT_GAIN_STD * torch.randn(())  #gain change
