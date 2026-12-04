@@ -377,6 +377,23 @@ state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 
 
   Same picture as offline: slant32 = fewer but much more trustworthy reports (+7-9 points right), finds less;
   rawcomp32 = as good or slightly better than walkval32 on everything; the robot's MOTION 2 path works live.
+
+### Results 2026-12-04 (all queued runs done; test score / missed near, hallway, cluttered_room, walk_11)
+- **Noise floor**: seed1_32 (walkval32 settings, seed 1, run 20261203-212941-32ch) 28.4/29.3, 22.5/71.2, 14.7/57.7
+  vs walkval32 31.2, 23.3, 15.6 and base16 30.8/25.3, 24.3/69.5, 15.1/57.2: **a re-run moves scores up to ~3
+  points and missed near ~2-4 points.** Only bigger differences count.
+- **slant64** (run 20261203-184029-64ch, ~/p7-exp2): 31.6/23.8, 24.9/68.2, **16.1/50.8**. Best score on all three
+  places, walk_11 missed near ~6.5 points under the baseline: beyond noise. Range error 42/40/53 cm (no gain,
+  unlike slant32), false alarms 31/22% (as baseline). Robot node as is.
+- near64 (run 20261203-143608-64ch, ~/p7-exp): 31.5/26.1, 23.7/73.8, 14.5/58.4: no gain. **Near weight: dropped.**
+- False alarms (hallway / walk_11): slant32 19.8 / 9.9 (baseline ~31 / 15-19), rawcomp32 28.2 / 13.3, near32 31.0 / 14.9.
+- Live replays (reports right / found / near found): slant64 walk_11 45.1 / **20.0 / 46.8**, walk_14 66.8 / **44.1 / 72.0**
+  (most found of all); seed1_32 44.7 / 17.5 / 39.8 and 65.4 / 40.3 / 66.1 (live noise ~4 points in near found
+  vs walkval32); near64 52.0 / 16.9 / 40.6 and 72.6 / 41.5 / 70.7.
+- **For the rig: slant64 first** (just the model copy), rawcomp32 second (needs the node with MOTION support).
+- Queued 2026-12-04 05:55 (GPUs were idle, from ~/p7-exp2, --exclude=ailab-l4-04): rawslant64 935099 / 935100
+  (64 ch, ECHO_MOTION=2 + ECHO_SLANT_WEIGHT=0.2: the two winners combined, ~noon) and rawcomp32_s1 935101 / 935102
+  (rawcomp32 with ECHO_SEED=1: is its walking gain real? ~09:00).
 - Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
   `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
