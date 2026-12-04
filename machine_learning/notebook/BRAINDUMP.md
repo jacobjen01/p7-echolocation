@@ -429,7 +429,11 @@ Queued slant64_s1 (ECHO_SEED=1, otherwise slant64) 935131 / 935132 from ~/p7-exp
 - **nothing45_32** (run 20261204-091319-32ch, ~/p7-exp3, best val 29.3): 31.4/24.4, 23.3/69.6, 15.0/56.0;
   range error **33/33/41 cm** (baselines 40-43/37-42/46-51), false alarms hallway / walk_11 **22.7 / 12.7%**
   (baselines 28-31 / 13-19). Same score and misses as the baseline, clearly more precise: the slant32 precision
-  gain without its score loss. Band replay (arcs per incidence band) job 935219.
+  gain without its score loss. Band replay (live, vs walkval32): reports right 52.2 / 73.6% (walkval32 46.9 /
+  67.0) on walk_11 / walk_14, and higher in every band below 45 deg (walk_11 0-15: 73 vs 69, 15-30: 67 vs 63,
+  30-45: 53 vs 46). Reports on walls past 45 deg -39%, arc reports -25% / -10% in total (most arcs are at 30-45 deg,
+  unchanged labels). Found 16.9 / 38.7% (vs 18.4 / 42.1), near found 41.8 / 68.0 (vs 44.0 / 69.0, within noise).
+  **More trustworthy scan, arcs reduced but not removed**; the map with motion stays the main cure.
 - rawslant64 (run 20261204-055348-64ch, ~/p7-exp2): 29.5/26.2, 25.4/66.1, 14.8/60.4: no gain, dropped.
 - Queued nothing45_64 935220 / 935221 (64 ch, ECHO_NOTHING_ABOVE_DEG=45, from ~/p7-exp3, ~6 h): the label change
   on the bigger net, the likely final model if slant64_s1 confirms that 64 ch helps.
