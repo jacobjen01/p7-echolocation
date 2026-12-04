@@ -423,6 +423,7 @@ state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 
 rawcomp32_s1 (run 20261204-055348-32ch, ~/p7-exp2, best val 26.5): test 28.3/27.7, 22.3/67.4, 14.2/**60.5**
 (score / missed near). Seed 0 had walk_11 missed 53.4. The two seeds differ by 7 points, so rawcomp32's 4-point
 walking gain was noise. **Raw + compensated stack: no proven gain**; slant64's lead is also from one seed only.
+Queued slant64_s1 (ECHO_SEED=1, otherwise slant64) 935131 / 935132 from ~/p7-exp3, starts when rawslant64 ends (~noon), ~6 h.
 - Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
   `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
