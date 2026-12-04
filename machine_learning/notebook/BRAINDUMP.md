@@ -394,6 +394,24 @@ state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 
 - Queued 2026-12-04 05:55 (GPUs were idle, from ~/p7-exp2, --exclude=ailab-l4-04): rawslant64 935099 / 935100
   (64 ch, ECHO_MOTION=2 + ECHO_SLANT_WEIGHT=0.2: the two winners combined, ~noon) and rawcomp32_s1 935101 / 935102
   (rawcomp32 with ECHO_SEED=1: is its walking gain real? ~09:00).
+
+### Flat walls drawn as arcs (user, 2026-12-04): measured, no cheap fix
+- Cause: a wall is a mirror at 7 mm, only its square-on foot point echoes, and that echo leaks into the
+  neighbouring directions at the same range = an arc around the robot (true range there d/cos theta).
+- Measured in the live replays with the LiDAR incidence angle per direction (make_incidence; files line up with the
+  processed pings, 126 sessions checked). Walls hit square-on (< 15 deg): 66-91% of reports right, arc ~0.5%.
+  Slanted (30-60 deg): 40-62% right, 23-34% too near, **8-13% of the reports exactly at the square-on distance**
+  (|pred / true - cos theta| < 0.1). Grazing (> 60 deg): 16-23% right, 43-70% too near. Same in all models:
+  walkval32, slant64, slant32, rawcomp32. The slant weight only makes fewer slanted reports, not fewer arcs.
+- Geometric post-filter tried (replay_dbg drop_arcs: a run of neighbouring reports at the same range within
+  3-5 cm keeps only its middle +-1-2 directions): **worse everywhere**. walkval32 walk_11 near found 44.0 -> 39.3
+  (best setting) / 32.8, walk_14 69.0 -> 62.4 / 51.7; arc share on slanted walls unchanged (10.6%). Same-range
+  runs are mostly real walls seen nearly square-on and close obstacles; the arc reports are not in long
+  same-range runs (gaps or a few cm of spread break them). Matches the earlier live_check_1 result
+  (flat-wall leakage filter lowered the score). Do not retry.
+- What does work against arcs: the map with motion (an arc moves with the robot, a wall stays). Not yet tried:
+  label slanted walls (> 60 deg) as "nothing" in training (the honest label: that wall cannot be heard there),
+  costs the 16-23% right grazing reports.
 - Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
   `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
