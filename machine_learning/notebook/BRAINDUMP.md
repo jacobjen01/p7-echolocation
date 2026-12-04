@@ -424,6 +424,15 @@ rawcomp32_s1 (run 20261204-055348-32ch, ~/p7-exp2, best val 26.5): test 28.3/27.
 (score / missed near). Seed 0 had walk_11 missed 53.4. The two seeds differ by 7 points, so rawcomp32's 4-point
 walking gain was noise. **Raw + compensated stack: no proven gain**; slant64's lead is also from one seed only.
 Queued slant64_s1 (ECHO_SEED=1, otherwise slant64) 935131 / 935132 from ~/p7-exp3, starts when rawslant64 ends (~noon), ~6 h.
+
+### Results 2026-12-04 midday (test score / missed near, hallway, cluttered_room, walk_11)
+- **nothing45_32** (run 20261204-091319-32ch, ~/p7-exp3, best val 29.3): 31.4/24.4, 23.3/69.6, 15.0/56.0;
+  range error **33/33/41 cm** (baselines 40-43/37-42/46-51), false alarms hallway / walk_11 **22.7 / 12.7%**
+  (baselines 28-31 / 13-19). Same score and misses as the baseline, clearly more precise: the slant32 precision
+  gain without its score loss. Band replay (arcs per incidence band) job 935219.
+- rawslant64 (run 20261204-055348-64ch, ~/p7-exp2): 29.5/26.2, 25.4/66.1, 14.8/60.4: no gain, dropped.
+- Queued nothing45_64 935220 / 935221 (64 ch, ECHO_NOTHING_ABOVE_DEG=45, from ~/p7-exp3, ~6 h): the label change
+  on the bigger net, the likely final model if slant64_s1 confirms that 64 ch helps.
 - Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
   `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
