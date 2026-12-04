@@ -1,0 +1,256 @@
+%Appendix: recordings and training data. Generated from machine_learning/notebook/recordings.csv.
+%Needs \usepackage{booktabs,longtable} in the preamble.
+\section{Recordings and training data}\label{app:data}
+
+All data were recorded as ROS~2 bags on the echolocation rig: seven AudioMoth microphones at 384~kHz on a ring
+around a central speaker that chirps at 10~Hz, an RPLidar~S3 2D LiDAR as ground truth, a temperature sensor and,
+where available, Spot's odometry (\texttt{/odom}). One bag is one recording. Each recording is converted to one
+\emph{session} (one 50~ms audio window per chirp, with the LiDAR scan and odometry closest in time) and then to
+one \emph{processed} file of network inputs and labels (data version \texttt{v6}). In total the data set holds
+126 recordings, 105{,}907 pings (3.1~h) and 1.9~km of walking.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Recording campaigns. Folder = folder of the bags in the data set.}\label{tab:campaigns}
+\begin{tabular}{@{}p{3.6cm}lp{6.2cm}crr@{}}
+\toprule
+Folder & Date & Content & Odometry & Bags & Pings \\
+\midrule
+\texttt{data\_collection\_run\_building\_A1} & 2026-11-12 & Building A1, four series of positions (\texttt{standing\_still\_<series>\_<n>}). Rig standing still, cone mode. & No & 49 & 29{,}554 \\
+\texttt{my\_bags} & 2026-11-13 & Obstacle room with 2 or 3 obstacles (\texttt{with2obstecle}, \texttt{with3obstecle}, \texttt{10\_1}); robot walking in the same room (\texttt{movement}); a cluttered room (\texttt{clutteredRoom}). & No & 30 & 16{,}654 \\
+\texttt{rosbags\_2026-11-19} & 2026-11-19 & Rooms with 1--5 placed objects (\texttt{clean<k>obj\_<series>\_<n>}), standing and walking; one hallway (\texttt{moving\_hallway\_4}). & Yes & 31 & 23{,}693 \\
+\texttt{data\_30\_11\_2026} & 2026-11-30 & Spot walking continuously to and through the library (\texttt{continuous\_<n>\_<k>}). Seconds with glass in view removed. & Yes & 16 & 36{,}006 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The data are split by location, never by time: pings 0.1~s apart are near-duplicates, so a random split would
+leak. A location is a room or, for the library walks, one whole walk; all recordings of a location go to the
+same split. The validation set picks the best training epoch, so its scores are slightly optimistic; the test
+locations are used only for the final scores. \texttt{cluttered\_room} is a room never seen in training,
+\texttt{walk\_11} a whole walk held out as test, and \texttt{walk\_14} joins validation so that epoch selection
+also sees a walking robot. The walks cover the same building, so the held-out walks can pass places that
+training walks also passed.
+Table~\ref{tab:locations} summarises the locations, Table~\ref{tab:recordings} lists every recording.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Locations and split. Path = distance walked according to the odometry. Obstacle = share of labelled
+directions with a LiDAR return within 5~m; $<$1~m = share of those closer than 1~m; median = median distance of
+the labelled obstacles. Shares are over all pings of the location.}\label{tab:locations}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+Location & Split & Rec. & Pings & Min & Path (m) & Obstacle (\%) & $<$1~m (\%) & Median (m) \\
+\midrule
+\texttt{A1\_1} & Train & 14 & 8{,}437 & 14.1 & -- & 91 & 28 & 1.29 \\
+\texttt{A1\_2} & Train & 13 & 7{,}839 & 13.1 & -- & 100 & 22 & 1.45 \\
+\texttt{A1\_3} & Train & 14 & 8{,}477 & 14.1 & -- & 99 & 9 & 2.02 \\
+\texttt{A1\_4} & Train & 8 & 4{,}801 & 8.0 & -- & 100 & 10 & 2.12 \\
+\texttt{clean\_1} & Train & 12 & 10{,}721 & 17.9 & 148 & 100 & 7 & 2.10 \\
+\texttt{clean\_2} & Train & 11 & 7{,}736 & 12.9 & 88 & 99 & 15 & 1.72 \\
+\texttt{clean\_3} & Train & 6 & 3{,}557 & 5.9 & 40 & 100 & 23 & 1.41 \\
+\texttt{walk\_1} & Train & 1 & 562 & 1.8 & 29 & 46 & 13 & 2.08 \\
+\texttt{walk\_2} & Train & 2 & 4{,}988 & 9.6 & 242 & 49 & 5 & 2.42 \\
+\texttt{walk\_3} & Train & 1 & 1{,}418 & 2.5 & 57 & 26 & 3 & 3.39 \\
+\texttt{walk\_4} & Train & 1 & 3{,}522 & 6.2 & 164 & 49 & 3 & 3.24 \\
+\texttt{walk\_5} & Train & 1 & 596 & 1.4 & 32 & 71 & 11 & 2.50 \\
+\texttt{walk\_6} & Train & 1 & 4{,}519 & 9.8 & 219 & 80 & 11 & 1.88 \\
+\texttt{walk\_7} & Train & 1 & 1{,}991 & 4.4 & 104 & 83 & 8 & 1.85 \\
+\texttt{walk\_8} & Train & 1 & 450 & 0.8 & 14 & 81 & 5 & 2.64 \\
+\texttt{walk\_9} & Train & 1 & 2{,}022 & 4.9 & 122 & 50 & 4 & 2.33 \\
+\texttt{walk\_10} & Train & 1 & 2{,}425 & 4.0 & 106 & 45 & 18 & 1.90 \\
+\texttt{walk\_12} & Train & 1 & 576 & 0.9 & 22 & 91 & 28 & 1.48 \\
+\texttt{walk\_13} & Train & 1 & 3{,}430 & 6.3 & 137 & 92 & 18 & 1.63 \\
+\midrule
+\texttt{movement} & Validation & 6 & 3{,}038 & 5.0 & -- & 99 & 15 & 2.01 \\
+\texttt{obstacle\_room} & Validation & 14 & 8{,}179 & 13.6 & -- & 100 & 8 & 2.22 \\
+\texttt{walk\_14} & Validation & 2 & 7{,}377 & 12.7 & 255 & 93 & 18 & 1.70 \\
+\midrule
+\texttt{cluttered\_room} & Test & 10 & 5{,}437 & 9.1 & -- & 100 & 32 & 1.32 \\
+\texttt{hallway} & Test & 2 & 1{,}679 & 2.8 & 25 & 92 & 28 & 1.46 \\
+\texttt{walk\_11} & Test & 1 & 2{,}130 & 3.7 & 81 & 94 & 20 & 1.77 \\
+\midrule
+\textbf{Train total} & & 91 & 78{,}067 & 138.5 & 1523 & & & \\
+\textbf{Validation total} & & 22 & 18{,}594 & 31.4 & 255 & & & \\
+\textbf{Test total} & & 13 & 9{,}246 & 15.5 & 106 & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begingroup\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}llrrrrrrrrr@{}}
+\caption{All recordings. Bag = ROS~2 bag name. Dur. = time from the first to the last kept ping (seconds with
+glass removed make it longer than pings/10). T = mean temperature. Path and turn = distance walked and total
+rotation from the odometry (-- = no odometry). Aug. = augmented copies used in training.}\label{tab:recordings}\\
+\toprule
+Bag & Location & Split & Pings & Dur.\ (s) & T ($^\circ$C) & Path (m) & Turn ($^\circ$) & Obst.\ (\%) & $<$1~m (\%) & Aug. \\
+\midrule
+\endfirsthead
+\toprule
+Bag & Location & Split & Pings & Dur.\ (s) & T ($^\circ$C) & Path (m) & Turn ($^\circ$) & Obst.\ (\%) & $<$1~m (\%) & Aug. \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{11}{@{}l}{\textit{\texttt{data\_collection\_run\_building\_A1}}} \\
+\texttt{standing\_still\_1\_1} & \texttt{A1\_1} & Train & 608 & 61 & 23.6 & -- & -- & 95 & 29 & 2 \\
+\texttt{standing\_still\_1\_2} & \texttt{A1\_1} & Train & 610 & 61 & 23.8 & -- & -- & 94 & 29 & 2 \\
+\texttt{standing\_still\_1\_3} & \texttt{A1\_1} & Train & 609 & 61 & 23.8 & -- & -- & 95 & 25 & 2 \\
+\texttt{standing\_still\_1\_4} & \texttt{A1\_1} & Train & 610 & 61 & 23.7 & -- & -- & 94 & 27 & 2 \\
+\texttt{standing\_still\_1\_5} & \texttt{A1\_1} & Train & 606 & 61 & 23.8 & -- & -- & 86 & 3 & 2 \\
+\texttt{standing\_still\_1\_6} & \texttt{A1\_1} & Train & 600 & 60 & 24.2 & -- & -- & 92 & 33 & 2 \\
+\texttt{standing\_still\_1\_7} & \texttt{A1\_1} & Train & 600 & 60 & 24.7 & -- & -- & 87 & 35 & 2 \\
+\texttt{standing\_still\_1\_8} & \texttt{A1\_1} & Train & 606 & 61 & 24.3 & -- & -- & 87 & 0 & 2 \\
+\texttt{standing\_still\_1\_9} & \texttt{A1\_1} & Train & 583 & 58 & 24.9 & -- & -- & 95 & 35 & 2 \\
+\texttt{standing\_still\_1\_10} & \texttt{A1\_1} & Train & 601 & 60 & 24.8 & -- & -- & 85 & 36 & 2 \\
+\texttt{standing\_still\_1\_11} & \texttt{A1\_1} & Train & 593 & 59 & 24.5 & -- & -- & 90 & 28 & 2 \\
+\texttt{standing\_still\_1\_12} & \texttt{A1\_1} & Train & 603 & 60 & 24.8 & -- & -- & 89 & 34 & 2 \\
+\texttt{standing\_still\_1\_13} & \texttt{A1\_1} & Train & 609 & 61 & 24.7 & -- & -- & 87 & 36 & 2 \\
+\texttt{standing\_still\_1\_14} & \texttt{A1\_1} & Train & 599 & 60 & 24.6 & -- & -- & 92 & 36 & 2 \\
+\texttt{standing\_still\_2\_1} & \texttt{A1\_2} & Train & 599 & 60 & 24.2 & -- & -- & 100 & 44 & 2 \\
+\texttt{standing\_still\_2\_2} & \texttt{A1\_2} & Train & 606 & 61 & 24.1 & -- & -- & 100 & 3 & 2 \\
+\texttt{standing\_still\_2\_3} & \texttt{A1\_2} & Train & 606 & 60 & 24.2 & -- & -- & 100 & 43 & 2 \\
+\texttt{standing\_still\_2\_4} & \texttt{A1\_2} & Train & 599 & 60 & 24.5 & -- & -- & 100 & 5 & 2 \\
+\texttt{standing\_still\_2\_5} & \texttt{A1\_2} & Train & 608 & 61 & 24.5 & -- & -- & 100 & 15 & 2 \\
+\texttt{standing\_still\_2\_6} & \texttt{A1\_2} & Train & 600 & 60 & 25.5 & -- & -- & 100 & 0 & 2 \\
+\texttt{standing\_still\_2\_7} & \texttt{A1\_2} & Train & 600 & 60 & 25.5 & -- & -- & 100 & 56 & 2 \\
+\texttt{standing\_still\_2\_8} & \texttt{A1\_2} & Train & 610 & 61 & 25.4 & -- & -- & 100 & 25 & 2 \\
+\texttt{standing\_still\_2\_9} & \texttt{A1\_2} & Train & 600 & 60 & 25.3 & -- & -- & 100 & 45 & 2 \\
+\texttt{standing\_still\_2\_10} & \texttt{A1\_2} & Train & 600 & 60 & 25.5 & -- & -- & 100 & 5 & 2 \\
+\texttt{standing\_still\_2\_11} & \texttt{A1\_2} & Train & 608 & 61 & 24.8 & -- & -- & 100 & 7 & 2 \\
+\texttt{standing\_still\_2\_12} & \texttt{A1\_2} & Train & 602 & 60 & 24.7 & -- & -- & 100 & 29 & 2 \\
+\texttt{standing\_still\_2\_13} & \texttt{A1\_2} & Train & 601 & 60 & 24.9 & -- & -- & 100 & 7 & 2 \\
+\texttt{standing\_still\_3\_1} & \texttt{A1\_3} & Train & 611 & 61 & 25.0 & -- & -- & 100 & 25 & 2 \\
+\texttt{standing\_still\_3\_2} & \texttt{A1\_3} & Train & 602 & 60 & 25.1 & -- & -- & 100 & 0 & 2 \\
+\texttt{standing\_still\_3\_3} & \texttt{A1\_3} & Train & 600 & 60 & 25.1 & -- & -- & 100 & 25 & 2 \\
+\texttt{standing\_still\_3\_4} & \texttt{A1\_3} & Train & 611 & 61 & 24.8 & -- & -- & 100 & 16 & 2 \\
+\texttt{standing\_still\_3\_5} & \texttt{A1\_3} & Train & 603 & 60 & 24.8 & -- & -- & 100 & 0 & 2 \\
+\texttt{standing\_still\_3\_6} & \texttt{A1\_3} & Train & 610 & 61 & 24.8 & -- & -- & 100 & 2 & 2 \\
+\texttt{standing\_still\_3\_7} & \texttt{A1\_3} & Train & 611 & 61 & 25.0 & -- & -- & 100 & 0 & 2 \\
+\texttt{standing\_still\_3\_8} & \texttt{A1\_3} & Train & 601 & 60 & 25.0 & -- & -- & 100 & 3 & 2 \\
+\texttt{standing\_still\_3\_9} & \texttt{A1\_3} & Train & 611 & 61 & 25.7 & -- & -- & 97 & 20 & 2 \\
+\texttt{standing\_still\_3\_10} & \texttt{A1\_3} & Train & 598 & 60 & 24.9 & -- & -- & 95 & 23 & 2 \\
+\texttt{standing\_still\_3\_11} & \texttt{A1\_3} & Train & 610 & 61 & 25.7 & -- & -- & 98 & 14 & 2 \\
+\texttt{standing\_still\_3\_12} & \texttt{A1\_3} & Train & 602 & 60 & 25.8 & -- & -- & 100 & 2 & 2 \\
+\texttt{standing\_still\_3\_13} & \texttt{A1\_3} & Train & 598 & 60 & 25.6 & -- & -- & 100 & 0 & 2 \\
+\texttt{standing\_still\_3\_14} & \texttt{A1\_3} & Train & 609 & 61 & 25.2 & -- & -- & 100 & 3 & 2 \\
+\texttt{standing\_still\_4\_1} & \texttt{A1\_4} & Train & 606 & 60 & 24.6 & -- & -- & 100 & 4 & 2 \\
+\texttt{standing\_still\_4\_2} & \texttt{A1\_4} & Train & 597 & 60 & 24.5 & -- & -- & 100 & 0 & 2 \\
+\texttt{standing\_still\_4\_3} & \texttt{A1\_4} & Train & 601 & 60 & 24.8 & -- & -- & 100 & 2 & 2 \\
+\texttt{standing\_still\_4\_4} & \texttt{A1\_4} & Train & 602 & 60 & 24.9 & -- & -- & 100 & 21 & 2 \\
+\texttt{standing\_still\_4\_5} & \texttt{A1\_4} & Train & 602 & 60 & 24.7 & -- & -- & 100 & 25 & 2 \\
+\texttt{standing\_still\_4\_6} & \texttt{A1\_4} & Train & 601 & 60 & 24.9 & -- & -- & 100 & 0 & 2 \\
+\texttt{standing\_still\_4\_7} & \texttt{A1\_4} & Train & 594 & 59 & 25.0 & -- & -- & 100 & 27 & 2 \\
+\texttt{standing\_still\_4\_8} & \texttt{A1\_4} & Train & 598 & 60 & 24.9 & -- & -- & 100 & 0 & 2 \\
+\midrule
+\multicolumn{11}{@{}l}{\textit{\texttt{my\_bags}}} \\
+\texttt{standing\_still\_10\_1} & \texttt{obstacle\_room} & Validation & 589 & 59 & 23.3 & -- & -- & 97 & 34 & 0 \\
+\texttt{standing\_still\_clutteredRoom\_1} & \texttt{cluttered\_room} & Test & 580 & 58 & 22.8 & -- & -- & 100 & 22 & 0 \\
+\texttt{standing\_still\_clutteredRoom\_2} & \texttt{cluttered\_room} & Test & 581 & 58 & 23.2 & -- & -- & 100 & 40 & 0 \\
+\texttt{standing\_still\_clutteredRoom\_3} & \texttt{cluttered\_room} & Test & 200 & 20 & 23.5 & -- & -- & 100 & 34 & 0 \\
+\texttt{standing\_still\_clutteredRoom\_4} & \texttt{cluttered\_room} & Test & 589 & 59 & 23.8 & -- & -- & 100 & 33 & 0 \\
+\texttt{standing\_still\_clutteredRoom\_5} & \texttt{cluttered\_room} & Test & 589 & 59 & 23.7 & -- & -- & 100 & 28 & 0 \\
+\texttt{standing\_still\_clutteredRoom\_6} & \texttt{cluttered\_room} & Test & 562 & 56 & 23.6 & -- & -- & 100 & 13 & 0 \\
+\texttt{standing\_still\_clutteredRoom\_7} & \texttt{cluttered\_room} & Test & 589 & 59 & 23.4 & -- & -- & 100 & 61 & 0 \\
+\texttt{standing\_still\_clutteredRoom\_8} & \texttt{cluttered\_room} & Test & 577 & 58 & 23.5 & -- & -- & 100 & 61 & 0 \\
+\texttt{standing\_still\_clutteredRoom\_9} & \texttt{cluttered\_room} & Test & 590 & 59 & 23.7 & -- & -- & 100 & 13 & 0 \\
+\texttt{standing\_still\_clutteredRoom\_10} & \texttt{cluttered\_room} & Test & 580 & 58 & 23.6 & -- & -- & 100 & 19 & 0 \\
+\texttt{standing\_still\_movement\_1} & \texttt{movement} & Validation & 261 & 26 & 23.9 & -- & -- & 97 & 41 & 0 \\
+\texttt{standing\_still\_movement\_2} & \texttt{movement} & Validation & 281 & 28 & 23.8 & -- & -- & 97 & 21 & 0 \\
+\texttt{standing\_still\_movement\_3} & \texttt{movement} & Validation & 457 & 46 & 23.8 & -- & -- & 100 & 1 & 0 \\
+\texttt{standing\_still\_movement\_4} & \texttt{movement} & Validation & 281 & 28 & 23.8 & -- & -- & 98 & 11 & 0 \\
+\texttt{standing\_still\_movement\_5} & \texttt{movement} & Validation & 582 & 58 & 23.9 & -- & -- & 99 & 16 & 0 \\
+\texttt{standing\_still\_movement\_6} & \texttt{movement} & Validation & 1176 & 117 & 23.7 & -- & -- & 99 & 14 & 0 \\
+\texttt{standing\_still\_with2obstecle\_1} & \texttt{obstacle\_room} & Validation & 581 & 58 & 23.4 & -- & -- & 100 & 5 & 0 \\
+\texttt{standing\_still\_with2obstecle\_2} & \texttt{obstacle\_room} & Validation & 589 & 59 & 23.5 & -- & -- & 100 & 0 & 0 \\
+\texttt{standing\_still\_with2obstecle\_3} & \texttt{obstacle\_room} & Validation & 576 & 57 & 23.5 & -- & -- & 100 & 3 & 0 \\
+\texttt{standing\_still\_with2obstecle\_4} & \texttt{obstacle\_room} & Validation & 583 & 58 & 23.9 & -- & -- & 100 & 0 & 0 \\
+\texttt{standing\_still\_with2obstecle\_5} & \texttt{obstacle\_room} & Validation & 589 & 59 & 23.6 & -- & -- & 100 & 16 & 0 \\
+\texttt{standing\_still\_with2obstecle\_6} & \texttt{obstacle\_room} & Validation & 573 & 57 & 23.5 & -- & -- & 100 & 5 & 0 \\
+\texttt{standing\_still\_with2obstecle\_7} & \texttt{obstacle\_room} & Validation & 590 & 59 & 23.7 & -- & -- & 100 & 0 & 0 \\
+\texttt{standing\_still\_with2obstecle\_8} & \texttt{obstacle\_room} & Validation & 589 & 59 & 24.2 & -- & -- & 100 & 16 & 0 \\
+\texttt{standing\_still\_with2obstecle\_9} & \texttt{obstacle\_room} & Validation & 589 & 59 & 24.4 & -- & -- & 100 & 6 & 0 \\
+\texttt{standing\_still\_with3obstecle\_1} & \texttt{obstacle\_room} & Validation & 589 & 59 & 23.2 & -- & -- & 100 & 8 & 0 \\
+\texttt{standing\_still\_with3obstecle\_2} & \texttt{obstacle\_room} & Validation & 584 & 59 & 22.9 & -- & -- & 100 & 6 & 0 \\
+\texttt{standing\_still\_with3obstecle\_3} & \texttt{obstacle\_room} & Validation & 589 & 59 & 22.8 & -- & -- & 100 & 6 & 0 \\
+\texttt{standing\_still\_with3obstecle\_4} & \texttt{obstacle\_room} & Validation & 569 & 57 & 22.7 & -- & -- & 100 & 3 & 0 \\
+\midrule
+\multicolumn{11}{@{}l}{\textit{\texttt{rosbags\_2026-11-19}}} \\
+\texttt{moving\_clean1obj\_2\_1} & \texttt{clean\_2} & Train & 600 & 60 & 22.7 & 15.3 & 798 & 100 & 13 & 2 \\
+\texttt{moving\_clean1obj\_3\_1} & \texttt{clean\_3} & Train & 589 & 59 & 22.8 & 12.4 & 984 & 100 & 28 & 2 \\
+\texttt{moving\_clean2obj\_2\_1} & \texttt{clean\_2} & Train & 599 & 60 & 22.8 & 22.7 & 1018 & 100 & 25 & 2 \\
+\texttt{moving\_clean2obj\_3\_1} & \texttt{clean\_3} & Train & 598 & 60 & 23.2 & 12.8 & 547 & 100 & 24 & 2 \\
+\texttt{moving\_clean3obj\_2\_1} & \texttt{clean\_2} & Train & 592 & 59 & 23.2 & 20.4 & 781 & 100 & 15 & 2 \\
+\texttt{moving\_clean3obj\_3\_1} & \texttt{clean\_3} & Train & 591 & 59 & 23.3 & 14.4 & 1029 & 100 & 25 & 2 \\
+\texttt{moving\_clean4obj\_1\_1} & \texttt{clean\_1} & Train & 1199 & 120 & 24.1 & 0.1 & 2 & 100 & 0 & 2 \\
+\texttt{moving\_clean4obj\_1\_2} & \texttt{clean\_1} & Train & 1199 & 120 & 23.8 & 31.3 & 1787 & 100 & 11 & 2 \\
+\texttt{moving\_clean4obj\_1\_3} & \texttt{clean\_1} & Train & 1198 & 120 & 23.5 & 15.4 & 705 & 100 & 7 & 2 \\
+\texttt{moving\_clean4obj\_1\_4} & \texttt{clean\_1} & Train & 1190 & 119 & 23.8 & 29.5 & 1630 & 100 & 6 & 2 \\
+\texttt{moving\_clean4obj\_1\_5} & \texttt{clean\_1} & Train & 1191 & 119 & 23.5 & 39.9 & 1867 & 100 & 16 & 2 \\
+\texttt{moving\_clean4obj\_1\_6} & \texttt{clean\_1} & Train & 1197 & 120 & 23.1 & 31.5 & 1504 & 100 & 12 & 2 \\
+\texttt{moving\_clean4obj\_2\_1} & \texttt{clean\_2} & Train & 1196 & 119 & 23.2 & 5.1 & 160 & 97 & 48 & 2 \\
+\texttt{moving\_clean4obj\_2\_2} & \texttt{clean\_2} & Train & 1187 & 119 & 23.1 & 7.1 & 278 & 100 & 11 & 2 \\
+\texttt{moving\_clean4obj\_2\_3} & \texttt{clean\_2} & Train & 590 & 59 & 23.1 & 17.5 & 687 & 100 & 19 & 2 \\
+\texttt{moving\_hallway\_4\_1} & \texttt{hallway} & Test & 488 & 49 & 22.9 & 0.7 & 6 & 100 & 31 & 0 \\
+\texttt{moving\_hallway\_4\_2} & \texttt{hallway} & Test & 1191 & 119 & 23.0 & 24.4 & 697 & 88 & 26 & 0 \\
+\texttt{standing\_clean3obj\_3\_1} & \texttt{clean\_3} & Train & 591 & 59 & 23.0 & 0.0 & 1 & 100 & 16 & 2 \\
+\texttt{standing\_clean4obj\_1} & \texttt{clean\_1} & Train & 588 & 59 & 25.1 & -- & -- & 100 & 0 & 2 \\
+\texttt{standing\_clean4obj\_1\_1} & \texttt{clean\_1} & Train & 590 & 59 & 25.2 & 0.0 & 1 & 100 & 0 & 2 \\
+\texttt{standing\_clean4obj\_1\_2} & \texttt{clean\_1} & Train & 589 & 59 & 24.9 & 0.0 & 1 & 100 & 4 & 2 \\
+\texttt{standing\_clean4obj\_1\_3} & \texttt{clean\_1} & Train & 590 & 59 & 24.5 & 0.0 & 1 & 100 & 8 & 2 \\
+\texttt{standing\_clean4obj\_1\_4} & \texttt{clean\_1} & Train & 591 & 59 & 24.3 & 0.0 & 1 & 100 & 4 & 2 \\
+\texttt{standing\_clean4obj\_1\_5} & \texttt{clean\_1} & Train & 599 & 60 & 24.3 & 0.0 & 1 & 100 & 2 & 2 \\
+\texttt{standing\_clean4obj\_2\_1} & \texttt{clean\_2} & Train & 589 & 59 & 23.0 & 0.0 & 1 & 100 & 0 & 2 \\
+\texttt{standing\_clean4obj\_2\_2} & \texttt{clean\_2} & Train & 598 & 60 & 23.1 & 0.1 & 3 & 100 & 0 & 2 \\
+\texttt{standing\_clean4obj\_2\_3} & \texttt{clean\_2} & Train & 598 & 60 & 23.1 & 0.1 & 3 & 100 & 4 & 2 \\
+\texttt{standing\_clean4obj\_2\_4} & \texttt{clean\_2} & Train & 588 & 59 & 23.0 & 0.0 & 1 & 100 & 7 & 2 \\
+\texttt{standing\_clean4obj\_2\_5} & \texttt{clean\_2} & Train & 599 & 60 & 23.3 & 0.0 & 1 & 100 & 0 & 2 \\
+\texttt{standing\_clean4obj\_3\_1} & \texttt{clean\_3} & Train & 596 & 59 & 22.8 & 0.0 & 1 & 100 & 32 & 2 \\
+\texttt{standing\_clean5obj\_3\_1} & \texttt{clean\_3} & Train & 592 & 59 & 22.7 & 0.0 & 1 & 100 & 12 & 2 \\
+\midrule
+\multicolumn{11}{@{}l}{\textit{\texttt{data\_30\_11\_2026}}} \\
+\texttt{continuous\_1\_1} & \texttt{walk\_1} & Train & 562 & 105 & 22.9 & 28.8 & 166 & 46 & 13 & 2 \\
+\texttt{continuous\_2\_1} & \texttt{walk\_2} & Train & 1402 & 162 & 15.1 & 67.1 & 183 & 59 & 18 & 2 \\
+\texttt{continuous\_2\_2} & \texttt{walk\_2} & Train & 3586 & 413 & 11.0 & 174.5 & 794 & 45 & 0 & 2 \\
+\texttt{continuous\_3\_1} & \texttt{walk\_3} & Train & 1418 & 153 & 10.5 & 57.1 & 1037 & 26 & 3 & 2 \\
+\texttt{continuous\_4\_1} & \texttt{walk\_4} & Train & 3522 & 369 & 8.9 & 164.1 & 1324 & 49 & 3 & 2 \\
+\texttt{continuous\_5\_1} & \texttt{walk\_5} & Train & 596 & 83 & 16.7 & 32.3 & 483 & 71 & 11 & 2 \\
+\texttt{continuous\_6\_1} & \texttt{walk\_6} & Train & 4519 & 585 & 20.0 & 219.2 & 2826 & 80 & 11 & 2 \\
+\texttt{continuous\_7\_1} & \texttt{walk\_7} & Train & 1991 & 266 & 21.1 & 103.7 & 1329 & 83 & 8 & 2 \\
+\texttt{continuous\_8\_1} & \texttt{walk\_8} & Train & 450 & 45 & 24.3 & 14.1 & 203 & 81 & 5 & 2 \\
+\texttt{continuous\_9\_1} & \texttt{walk\_9} & Train & 2022 & 294 & 16.9 & 121.6 & 665 & 50 & 4 & 2 \\
+\texttt{continuous\_10\_1} & \texttt{walk\_10} & Train & 2425 & 242 & 11.6 & 105.7 & 859 & 45 & 18 & 2 \\
+\texttt{continuous\_11\_1} & \texttt{walk\_11} & Test & 2130 & 220 & 15.3 & 81.3 & 1754 & 94 & 20 & 0 \\
+\texttt{continuous\_12\_1} & \texttt{walk\_12} & Train & 576 & 57 & 22.4 & 21.9 & 210 & 91 & 28 & 2 \\
+\texttt{continuous\_13\_1} & \texttt{walk\_13} & Train & 3430 & 378 & 20.4 & 137.3 & 2168 & 92 & 18 & 2 \\
+\texttt{continuous\_14\_1} & \texttt{walk\_14} & Validation & 3402 & 340 & 20.7 & 120.4 & 3309 & 92 & 17 & 2 \\
+\texttt{continuous\_14\_2} & \texttt{walk\_14} & Validation & 3975 & 424 & 21.2 & 134.2 & 3283 & 93 & 18 & 2 \\
+\end{longtable}
+\endgroup
+
+\subsection*{Processing and labels}
+\begin{itemize}
+\item \textbf{Pings.} One 50~ms window per chirp (19\,200 samples per microphone), starting 2~ms before the direct
+chirp. A ping is dropped when no LiDAR scan lies within 60~ms of it, and in the walks when it is within 1~s of a
+second marked as having glass in view (glass is invisible to the LiDAR but not to sound, so the label would be wrong).
+\item \textbf{Network input.} Delay-and-sum image of 64 directions (5.625$^\circ$ apart, all round) by 512 range bins
+(0.15--5~m, 9.5~mm each), log scale, speed of sound from the measured temperature (20~$^\circ$C when missing).
+The network sees the current ping and the three before it.
+\item \textbf{Label.} Per direction the nearest LiDAR return inside the direction's 5.625$^\circ$ sector, as a range
+bin, or ``nothing'' when there is no return within 5~m. A direction is left out of the loss and the scores
+(masked) when the LiDAR sees something closer than 0.35~m (parts of the rig) or when more than 80\% of its LiDAR
+beams return nothing (the LiDAR cannot see there).
+\item \textbf{Augmentation} (training only). Two extra copies of every training recording, made from the raw audio:
+per-microphone gain (log-normal, $\sigma$ = 0.35, about $\pm$3~dB), one random microphone zeroed with probability
+0.3, $\pm$2 samples of jitter on each microphone's direct-chirp position, and a temperature error ($\sigma$ = 2~$^\circ$C).
+During training each image also gets a random gain, pixel noise and a random rotation (rolling the 64 directions).
+\end{itemize}
+
+\subsection*{Recordings not used for training}
+\begin{itemize}
+\item \texttt{smoke\_20261203\_1} (2026-12-03, 685~s, Spot in a room with smoke, with \texttt{/odom} and the
+live echo-scan output recorded). Not processed yet.
+\item Older recordings with the forward-facing speaker (forward mode) and the early anechoic-room recordings
+(1~Hz chirps). They are not part of data version \texttt{v6}.
+\end{itemize}
