@@ -437,6 +437,17 @@ Queued slant64_s1 (ECHO_SEED=1, otherwise slant64) 935131 / 935132 from ~/p7-exp
 - rawslant64 (run 20261204-055348-64ch, ~/p7-exp2): 29.5/26.2, 25.4/66.1, 14.8/60.4: no gain, dropped.
 - Queued nothing45_64 935220 / 935221 (64 ch, ECHO_NOTHING_ABOVE_DEG=45, from ~/p7-exp3, ~6 h): the label change
   on the bigger net, the likely final model if slant64_s1 confirms that 64 ch helps.
+
+### Results 2026-12-04 evening: slant64 seed 1 and nothing45_64 (score / missed near, range error)
+- **slant64_s1** (run 20261204-102656-64ch, ~/p7-exp3, best epoch 6): 31.3/25.7, 23.8/72.6, 14.6/61.2; range error
+  36/38/42 cm. slant64 seed 0 was 31.6/23.8, 24.9/68.2, 16.1/50.8: **its lead does not repeat**, walk missed 61%
+  is worse than walkval32 (54%). Same story as rawcomp32: single-seed wins on walk_11 are noise.
+- **nothing45_64** (run 20261204-132216-64ch, ~/p7-exp3, best epoch 10): 30.8/23.8, 25.3/68.7, 15.2/55.0; range
+  error **35/34/44 cm** (walkval32 40/39/48), false alarms 26.0 / 17.3%. Score and misses equal to walkval32.
+- **Conclusion of the experiment week:** no setting beats walkval32 on score or missed near beyond the seed spread
+  (~3 points). The one effect that repeats across two nets (nothing45_32 and _64) is **precision**: range error
+  -5 cm, fewer false alarms, fewer arc reports live. walkval32 stays on Spot for the exam; nothing45 is the
+  "something new" candidate, to be A/B'd live on Spot.
 - Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
   `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
 - Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
