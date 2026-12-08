@@ -41,7 +41,8 @@ def main():
     print(f"Saved {onnx_path}")
 
     settings = {name: getattr(config, name) for name in data.GRID_NAMES + ["SIGMA_REJECT_M", "SIGMA_REJECT_PER_M"]}
-    settings["N_PINGS_STACKED"] = n_pings
+    settings["N_PINGS_STACKED"] = n_pings  #network input images (2 x pings - 1 for MOTION 2)
+    settings["MOTION"] = config.MOTION  #the robot node moves the older pings with /odom as in training
     json_path = os.path.join(export_dir, "echo_unet.json")
     with open(json_path, "w") as f:
         json.dump(settings, f, indent=2)

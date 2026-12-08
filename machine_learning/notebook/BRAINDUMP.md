@@ -1,7 +1,150 @@
 HERE EVERYTHING LIES WHAT I THINK ABOUT!
 
-Project memory for the echolocation ML work, collected from the Claude Code sessions (last update 2026-12-01).
+Project memory for the echolocation ML work, collected from the Claude Code sessions (last update 2026-12-02).
 Newest state first, history at the bottom.
+
+## 2026-12-02: incidence angle, odometry check, motion-compensated stacking (no new recordings)
+
+**AI-LAB service window 2026-12-03** (https://hpc.aau.dk/ai-lab/service-windows/ lists AI-LAB 03/12, offline
+00:01-23:59). The Slurm reservation `root_22` is set from 12-03 00:01 to 12-31 23:59 on all nodes, most likely a
+placeholder the admins delete when done. Slurm only starts jobs that end before it, so only two short runs fitted
+on 12-02; jobs submitted now wait in the queue until it is lifted.
+
+### Odometry in the sessions (AI-LAB `~/echo_data/sessions`)
+- Every walk_*, clean_* and hallway session has a pose for 100% of pings (only `standing_clean4obj_1` has none).
+  obstacle_room, movement and cluttered_room exist on AI-LAB only as processed files (no session file, and no /odom anyway).
+- Walking speed 0.3-0.45 m/s. In the 4-ping stack the oldest ping is 14 cm (median) to 16.5 cm (p99) away from
+  the newest, more than the 10 cm hit tolerance near the robot; the heading changes by more than one row (5.6 deg) in
+  16% of stacks. With 8 pings: 32-37 cm and 25%. So the stacked pings were smeared while walking.
+
+### Incidence angle (the "two LiDAR points" idea)
+One-off analysis (`~/claude_tmp/incidence.py` on AI-LAB, not in git): for every labelled direction, a line fitted
+through the LiDAR points within 10 cm of the target gives the wall's incidence angle (0 = hit square-on).
+Linearity > 0.15 (not a line) = corner or clutter. Model walkval32; train = every 20th ping of training
+sessions, val = walk_14, test = hallway + walk_11 (every 2nd ping).
+
+walkval32 hit % by incidence (all ranges / 0-1 m / 1-2 m):
+
+| incidence | train | val (walk_14) | test (hallway + walk_11) |
+|---|---|---|---|
+| 0-10 deg | 83-85 / 87-88 / 90 | 58-62 / 86-92 / 73-74 | 42-51 / 77-86 / 46-56 |
+| 10-30 deg | 84 / 86-90 / 91 | 53-58 / 75-85 / 61-69 | 45-50 / 68-79 / 44-55 |
+| 30-45 deg | 80 / 78 / 88 | 40 / 50 / 50 | 32 / 48 / 36 |
+| 45-90 deg | 71-76 / 58 / 79-84 | 5-17 / 14-17 / 9-26 | 6-14 / 12-35 / 9-20 |
+| corner / clutter | 69 / 71 / 79 | 24 / 43 / 32 | 16 / 39 / 19 |
+
+- **Big generalisation gap:** the same model scores 74% on training sessions, 32% on walk_14 and 23% on the test
+  places. On training data it still "hits" 60-80% of walls seen at 45-90 deg, on new places 5-17%: those labels
+  are memorised room layouts, not heard. Slanted walls (> 30 deg) are 25-30% of all obstacle directions.
+- On new places 3-5 m is ~5-12% even square-on: far failure is not only slanted walls.
+- Corners/clutter are 35% of test directions (hallway, library walk) and are hit only 16%.
+- Scoring only "audible" directions (line < 30 deg, or corner) lifts test 22.7 -> 26.2 and val 32.2 -> 41.0.
+  Worth reporting next to the full score: it shows how much of the gap is physics.
+- My echo-strength measure (max of +-5 bins at the LiDAR range minus the row median) barely changes with incidence
+  (0.5-1.1 log units everywhere): it is dominated by noise peaks, inconclusive. A better one compares to the same
+  row at random ranges.
+- Next (not run yet): loss weight ~0.2 for slanted walls (> 30 deg), so the net stops being pushed to
+  memorise rooms. Not "nothing": the wall is there.
+
+### Evaluation only: model ensemble and missed near obstacles with memory
+One-off `~/claude_tmp/eval_extra.py` on AI-LAB. "With memory" = a near obstacle (< 1 m) counts as missed only if
+none of the last N pings reported it in its row or a neighbour row (older reports may be 5 cm/ping further, the
+robot approaches). This is what a robot with a short map/Kalman memory would see.
+
+| place | model | score | found % | range error | missed near: per ping | +-1 row | 0.5 s | 1 s |
+|---|---|---|---|---|---|---|---|---|
+| hallway | walkval32 | 31.2 | 63 | 40 cm | 24.8 | 22.5 | 17.1 | 14.4 |
+| hallway | 64aug | 29.4 | 62 | 46 cm | 24.8 | 21.3 | 14.7 | 11.2 |
+| hallway | ensemble | 31.5 | 49 | 27 cm | 26.2 | 23.4 | 18.7 | 16.6 |
+| walk_11 | walkval32 | 15.6 | 38 | 48 cm | 54.1 | 45.7 | 28.2 | 17.7 |
+| walk_11 | 64aug | 15.5 | 49 | 63 cm | 49.0 | 40.3 | 23.5 | 13.6 |
+| walk_11 | ensemble | 14.2 | 29 | 40 cm | 58.0 | 49.9 | 34.4 | 24.2 |
+| cluttered_room | walkval32 | 23.3 | 53 | 39 cm | 67.6 | 62.2 | 52.7 | 46.5 |
+| cluttered_room | 64aug | 27.4 | 56 | 41 cm | 61.9 | 54.3 | 43.9 | 38.5 |
+| cluttered_room | ensemble | 25.1 | 40 | 22 cm | 68.4 | 62.9 | 54.7 | 51.2 |
+
+- **Missed near obstacles are mostly intermittent while walking:** walk_11 54% per ping -> 18% (walkval32) / 14%
+  (64aug) with 1 s of memory. So the per-ping "missed" number overstates the danger; the mapping/Kalman layer
+  is where the safety comes from. In the cluttered room (standing) misses persist: 47% / 39% even with 1 s.
+- Ensemble (mean of walkval32 + 64aug probabilities): no better score. Averaging spreads the probabilities, more
+  directions fail the sigma test: it reports less (found -15 points) but more precisely (range error 27 vs 40 cm).
+  Not worth 2 networks on the Jetson.
+
+### Is motion compensation right? (checks on walking data, `~/claude_tmp/comp_check*.py`)
+- Echo strength of the old ping (3 back) at the newest ping's LiDAR wall pixels (walls 0.6-3 m, robot moved > 8 cm),
+  image units (0 = row median): walk_11 newest -0.09 / old raw -0.13 / compensated -0.08 / wrong sign -0.16;
+  walk_14 -0.12 / -0.16 / -0.11 / -0.22; walk_6 0.04 / 0.02 / 0.05 / 0.00; hallway -0.14 / -0.20 / -0.13 / -0.25.
+  Compensated = as strong as the newest ping, wrong sign worst: **the geometry and sign are right.**
+- **While walking, the wall pixel is on average no stronger than its row median.** Most LiDAR walls are not heard
+  in a single ping (mirror physics); the net leans on context.
+- Whole-image correlation between ping i and i-3 falls with compensation (0.54-0.56 raw -> 0.49-0.51, wrong sign
+  the same): most of what repeats between pings is fixed to the robot (rig self-echo, leftover direct chirp,
+  leakage pattern). Compensation aligns the weak wall echoes but smears that robot-fixed part, which the net
+  probably uses (e.g. to ignore its own echo).
+- So: give the net both stacks, raw (robot-fixed part aligned) + compensated (world aligned), as 7 input images
+  (`ECHO_MOTION=2`, queued as rawcomp32).
+
+### Code (local branch `experiments`, not pushed; copy on AI-LAB in `~/p7-exp`, separate from `~/p7-echolocation`)
+- `echo_core.frontend.motion_compensate(images, poses)`: moves the older stacked pings into the newest ping's frame
+  (turn = roll rows, move = shift each row's ranges by the far-field range change). Test in echo_core/tests.
+  The robot node would call the same function with Spot's /odom (not wired yet).
+- Environment switches in config.py: `ECHO_MOTION=1` (compensated) / `2` (raw + compensated), `ECHO_N_PINGS`,
+  `ECHO_SEED`, `ECHO_NEAR_WEIGHT` (loss weight of obstacles < 1 m), `ECHO_SLANT_WEIGHT` (loss weight of walls hit at
+  > 30 deg, needs `make_incidence.py` once: INCIDENCE_DIR/<session>.npy, done on AI-LAB, < 1 min on 30 cores).
+- `ailab/after_train.sh <train .out>`: evaluate on the 3 test places + ONNX export, queued with
+  `--dependency=afterok:<train job>`. `ailab/exp_chain.sh <name>` is the older login-node loop (`EPOCHS`, `TIME`).
+- Robot: near-weight and slanted-weight models have the same input as walkval32, the current node runs them with
+  just the new ONNX. Motion models (ECHO_MOTION) need the node changed first (motion_compensate with /odom per ping;
+  the export JSON's N_PINGS_STACKED would say 7 for raw + compensated, the node must build those 7 images).
+- AI-LAB pitfalls: `pip install -e echo_core` points at `~/p7-echolocation`, so a second copy needs
+  `PYTHONPATH=<copy>` (exp_chain sets it). `git archive` on Windows writes CRLF: use `git -c core.autocrlf=false archive`.
+
+### Runs 2026-12-02 (16 epochs, 32 ch, seed 0, same data as walkval32), in `~/p7-exp/machine_learning/runs/`
+- base16 = walkval32 settings with 16 epochs (run 20261202-214040-32ch; motion16 is 20261202-213825-32ch).
+- motion16 = the same with `ECHO_MOTION=1` (older pings moved into the newest frame).
+
+| test score (missed near / range error) | walkval32 (27 ep) | base16 | motion16 |
+|---|---|---|---|
+| hallway | 31.2 | 30.8 (25.3% / 41 cm) | 29.9 (24.9% / 38 cm) |
+| cluttered_room | 23.3 | 24.3 (69.5% / 37 cm) | 23.7 (68.4% / 42 cm) |
+| walk_11 | 15.6 | 15.1 (57.2% / 46 cm) | 14.8 (55.9% / 44 cm) |
+
+- **Motion compensation alone: no gain** (within ~1 point, single seed). Fits the check above: the robot-fixed
+  part of the image is what repeats between pings, and moving the old pings smears it. raw + compensated is queued.
+- 16 epochs reach walkval32's level: the longer schedule adds little.
+
+### Queued 2026-12-02 ~23:10, start when the service window ends (2 x 4 GPUs at a time, in this order)
+Each with `<name>_after` (evaluate + export) behind it. Code: near* in `~/p7-exp`, the rest in `~/p7-exp2`
+(commit e0ba9d7; a separate copy so new code could not break the jobs already queued).
+Epochs: 32 ch `--epochs 60` (~3-5 h), 64 ch `--epochs 45` (820 s/epoch, max ~10 h, fits the 12 h limit).
+
+| name | train / after job | setting | robot node as is? |
+|---|---|---|---|
+| near32 | 934881 / 934882 | 32 ch, ECHO_NEAR_WEIGHT=3 | yes |
+| near64 | 934883 / 934884 | 64 ch, ECHO_NEAR_WEIGHT=3 | yes |
+| slant32 | 934893 / 934894 | 32 ch, ECHO_SLANT_WEIGHT=0.2 | yes |
+| slant64 | 934895 / 934896 | 64 ch, ECHO_SLANT_WEIGHT=0.2 | yes |
+| rawcomp32 | 934897 / 934898 | 32 ch, ECHO_MOTION=2 | no, node change first |
+| seed1_32 | 934899 / 934900 | 32 ch, ECHO_SEED=1 (noise floor for walkval32) | yes |
+
+The queue survived the service window: near32 + near64 started 2026-12-03 14:34 (reservation gone), the rest wait
+on the 8-GPU limit. Epoch 1: near64 val score 26.4, near32 epoch 4 24.1 (325 / 801 s per epoch as before).
+Results: `<code copy>/machine_learning/<name>_after_<job>.out` (metrics per test place), ONNX in
+`runs/<run>/export/`. Compare with walkval32 (hallway 31.2, cluttered 23.3, walk_11 15.6) and with each other only
+beyond the seed-1 difference. If the queue was cleared in the maintenance (`squeue --me` empty, no .out files),
+submit again (near* from `~/p7-exp/machine_learning`, the rest from `~/p7-exp2/machine_learning`, PYTHONPATH to match):
+
+```bash
+export ECHO_DATA_DIR=$HOME/echo_data PYTHONPATH=$HOME/p7-exp2
+sub() { name=$1; ep=$2; shift 2; t=$(env "$@" sbatch --parsable --job-name=$name ailab/train.sh --epochs $ep)
+        env "$@" sbatch --dependency=afterok:$t --job-name=${name}_after ailab/after_train.sh ${name}_$t.out; }
+sub slant32 60 ECHO_BASE_CHANNELS=32 ECHO_SLANT_WEIGHT=0.2
+sub slant64 45 ECHO_BASE_CHANNELS=64 ECHO_SLANT_WEIGHT=0.2
+sub rawcomp32 60 ECHO_BASE_CHANNELS=32 ECHO_MOTION=2
+sub seed1_32 60 ECHO_BASE_CHANNELS=32 ECHO_SEED=1
+#near32 / near64: same with ECHO_NEAR_WEIGHT=3, epochs 60 / 45, from ~/p7-exp with PYTHONPATH=$HOME/p7-exp
+```
+Not queued: 8 pings with motion, final model on train + val (do it with the winning setting).
 
 ## All model runs (AI-LAB, 2026-11-20 to 2026-12-01)
 
@@ -167,7 +310,148 @@ Threshold baseline on the same tests: hallway ~9, cluttered_room ~11.5, walk_11 
   (nothing = inf) with sigma for the Kalman filter. Latency ~50 ms listening + 15-30 ms processing.
 - Step 5 already exports ONNX + a settings JSON for the node. No robot node exists in src/ yet.
 
-### Jetson: putting a new model on (to do 2026-12-02: walkval32)
+### Jetson: putting a new model on (walkval32 done 2026-12-03)
+
+**State 2026-12-03:** `~/p7-echo-scan` runs branch `jetson-live` = main + echo_map sends only the explored
+rectangle (0.05 m cells; from the old live working copy) + echo_scan reports nothing at +140.6..+157.5 deg
+(never trained, LiDAR blind there). Model walkval32 (md5 a790a50, sigma 0.2 m flat as before). The old live
+state is committed on branch `jetson-live-backup-20261203` (TensorRT etc.), its 64aug model copied to
+`models/echo_unet_64aug_live_20261203`. The team's stopped container was renamed `p7-echolocation-team-20261130`
+(only one container may be called p7-echolocation; `docker rename` back if they need it).
+- Checked: 10.0 Hz on TensorRT with FASTDDS UDPv4 (no dropped pings), /echo_map 105 x 76 cells in a room.
+  Standing still walkval32 and 64aug report about as much (0-12 of 64 directions per scan, same spot, run side
+  by side): few reports come from the place and the strict sigma, not the model.
+- Second scanner for A/B tests, without stopping the launch (audio is best effort, cannot block the recorder):
+  `ros2 run p7_echo_scan echo_scan --ros-args -r __node:=echo_scan_b -r echo_scan:=echo_scan_b -p model_dir:=<dir>`
+- Launch: source `/opt/rs_ws/install/setup.bash` in the same shell (not in `( )`), or realsense2_camera is missing.
+- Rig test 2026-12-03 with Spot odometry: walkval32 looks better than 64aug (user). Dots lagged 1-2 s when
+  turning = the map (published 1/s, a sure cell needed ~9 passing rays to clear). Map node restarted by hand with
+  publish_period_s 0.2, free_logodds -0.7, max_logodds 2.0 (stale cell gone in ~0.3 s): snappier. Not yet in
+  live.launch.py. `/echo_scan_loose` (training thresholds 0.3 m + 0.05/m) reports ~15-19 directions vs ~11 but
+  takes in a lot of junk (user): strict 0.2 m stays. Kept running for the study advisor. Foxglove whitelist is now
+  `/echo_scan.*`; layout `src/p7_echo_scan/foxglove_layout_compare.json` (branch jetson-live).
+- 2026-12-03 afternoon (new place, smoke test): the map stayed empty because Spot's odom had Spot at (-36, 103) m,
+  outside the 100 m grid centred on the odom origin (Spot's odom starts where Spot booted). echo_map now centres
+  the grid on the first pose (Jetson commit 926f264), and live.launch.py has the snappy map settings (8c3b387).
+  Reset the map = restart echo_map: kill its PID (`docker exec p7-echolocation pgrep -f lib/p7_echo_scan/echo_map`), then
+  `docker exec -d p7-echolocation bash -c 'source ... && ros2 run p7_echo_scan echo_map --ros-args -p size_m:=100.0
+  -p publish_period_s:=0.2 -p free_logodds:=-0.7 -p max_logodds:=2.0'`. Jetson hotspot address is now 192.168.50.101.
+  Spot's odom z also drifts (mic_array at z -1.4 m there): the map drawn at z 0 covered the scan dots in the top
+  view. The map is now drawn 2 cm under the robot's latest height (Jetson commit after 926f264).
+  Smoke-room bag: `rosbags/smoke_20261203_1` (team topics + /odom + /echo_scan, /echo_scan_loose, /echo_map; Spot
+  cameras sent nothing: "System cannot generate image data", RealSense colour off). 685 s, complete: 6824
+  echo scans (10 Hz), 6842 LiDAR scans, 64133 audio blocks (94 Hz), odom, temperature. User: "a fantastic test".
+- Motion models on the robot (2026-12-03, laptop branch jetson-live f3d4257, not on the Jetson yet): echo_scan reads
+  MOTION from the export JSON (5_export writes it since 93d8136; ~/p7-exp's older code names it MOTION_COMPENSATE,
+  its 5_export patched by hand), subscribes /odom and moves the older pings as in training. Replay of walk_11 with
+  motion16 on AI-LAB (CPU job, `p7_echo_scan.replay_bag` with --session/--processed): live /odom pose per ping =
+  training pose exactly (0.0 cm, 0.00 deg). rawcomp32 can go on with just the model copy once this is pushed.
+- Live sync vs training sync (same replay): the live warm-up builds per-mic templates from the first 30 pings, and
+  some mics lock on a side peak for good (walk_11 mic 3 +19 samples, walk_14 mics 2/4/5 +11/+18/-87). From 100
+  pings: all within +-4. **But it does not matter**: scored against the LiDAR (replayed live scans vs the processed
+  targets), warm-up 30 / 100 / 300 give the same results (walk_11 reports right 47.9 / 47.2 / 47.7%, walk_14
+  71.0 / 71.2 / 71.9%, near found within 1 point). Image correlation with training also barely moves (0.93-0.97).
+  The net copes with one or two mis-synced mics (mic-drop and sync-jitter augmentation). FIRST_TEMPLATES stays 30.
+  The numbers above are motion16. Live-chain baseline for walkval32 (the robot model) queued as CPU job 935024:
+  `~/claude_tmp/walkval32_replay_<job>.out`; scoring script `~/p7-live/src/p7_echo_scan/p7_echo_scan/replay_dbg.py`
+  (replay_bag + per-mic offsets + "vs LiDAR" line, AI-LAB only). Score new models the same way before the rig.
+  walkval32 live replay: walk_11 reports right 46.9%, obstacles found 18.4%, near found 44.0%; walk_14 67.0 / 42.1 / 69.0.
+- **near32 result (2026-12-03, run 20261203-143608-32ch, early stop at epoch 27, best val 29.3)**: test score
+  hallway 31.0 / cluttered_room 26.1 / walk_11 14.4 (walkval32 31.2 / 23.3 / 15.6), missed near 25.0 / 67.2 / 58.3%
+  (base16 25.3 / 69.5 / 57.2). Val showed 3-5 points fewer missed near obstacles; on the test places it is within
+  noise. Wait for seed1_32 before calling it. ONNX exported (export/), live replay queued as near32_replay.
+- **Results 2026-12-03 evening** (test score / missed near; range error cm), hallway, cluttered_room, walk_11:
+  slant32 (run 20261203-171444-32ch, ~/p7-exp2) 29.3/26.7, 23.5/69.5, 13.4/62.3; range 33/34/38 (best).
+  rawcomp32 (20261203-191145-32ch, ~/p7-exp2, JSON MOTION 2) 30.5/25.7, 24.4/67.4, 15.4/53.4 (fewest missed walking).
+  near64 trained (best val 30.9, highest so far), its after job died on ailab-l4-04 ("unknown userid", cluster
+  side): resubmitted with --exclude=ailab-l4-04 (job 935086).
+- Live replay through the robot code (reports right / obstacles found / near found, walk_11 test | walk_14 val):
+
+| model | walk_11 | walk_14 |
+|---|---|---|
+| walkval32 (robot) | 46.9 / 18.4 / 44.0 | 67.0 / 42.1 / 69.0 |
+| near32 | 46.9 / 16.7 / 39.6 | 67.7 / 40.2 / 69.2 |
+| slant32 | **55.8** / 15.7 / 39.4 | **74.4** / 37.1 / 64.7 |
+| rawcomp32 | 48.8 / 18.4 / **44.6** | 68.4 / 42.0 / **71.0** |
+| motion16 | 47.9 / 17.0 / 41.1 | 71.0 / 41.9 / 69.7 |
+
+  Same picture as offline: slant32 = fewer but much more trustworthy reports (+7-9 points right), finds less;
+  rawcomp32 = as good or slightly better than walkval32 on everything; the robot's MOTION 2 path works live.
+
+### Results 2026-12-04 (all queued runs done; test score / missed near, hallway, cluttered_room, walk_11)
+- **Noise floor**: seed1_32 (walkval32 settings, seed 1, run 20261203-212941-32ch) 28.4/29.3, 22.5/71.2, 14.7/57.7
+  vs walkval32 31.2, 23.3, 15.6 and base16 30.8/25.3, 24.3/69.5, 15.1/57.2: **a re-run moves scores up to ~3
+  points and missed near ~2-4 points.** Only bigger differences count.
+- **slant64** (run 20261203-184029-64ch, ~/p7-exp2): 31.6/23.8, 24.9/68.2, **16.1/50.8**. Best score on all three
+  places, walk_11 missed near ~6.5 points under the baseline: beyond noise. Range error 42/40/53 cm (no gain,
+  unlike slant32), false alarms 31/22% (as baseline). Robot node as is.
+- near64 (run 20261203-143608-64ch, ~/p7-exp): 31.5/26.1, 23.7/73.8, 14.5/58.4: no gain. **Near weight: dropped.**
+- False alarms (hallway / walk_11): slant32 19.8 / 9.9 (baseline ~31 / 15-19), rawcomp32 28.2 / 13.3, near32 31.0 / 14.9.
+- Live replays (reports right / found / near found): slant64 walk_11 45.1 / **20.0 / 46.8**, walk_14 66.8 / **44.1 / 72.0**
+  (most found of all); seed1_32 44.7 / 17.5 / 39.8 and 65.4 / 40.3 / 66.1 (live noise ~4 points in near found
+  vs walkval32); near64 52.0 / 16.9 / 40.6 and 72.6 / 41.5 / 70.7.
+- **For the rig: slant64 first** (just the model copy), rawcomp32 second (needs the node with MOTION support).
+- Queued 2026-12-04 05:55 (GPUs were idle, from ~/p7-exp2, --exclude=ailab-l4-04): rawslant64 935099 / 935100
+  (64 ch, ECHO_MOTION=2 + ECHO_SLANT_WEIGHT=0.2: the two winners combined, ~noon) and rawcomp32_s1 935101 / 935102
+  (rawcomp32 with ECHO_SEED=1: is its walking gain real? ~09:00).
+
+### Flat walls drawn as arcs (user, 2026-12-04): measured, no cheap fix
+- Cause: a wall is a mirror at 7 mm, only its square-on foot point echoes, and that echo leaks into the
+  neighbouring directions at the same range = an arc around the robot (true range there d/cos theta).
+- Measured in the live replays with the LiDAR incidence angle per direction (make_incidence; files line up with the
+  processed pings, 126 sessions checked). Walls hit square-on (< 15 deg): 66-91% of reports right, arc ~0.5%.
+  Slanted (30-60 deg): 40-62% right, 23-34% too near, **8-13% of the reports exactly at the square-on distance**
+  (|pred / true - cos theta| < 0.1). Grazing (> 60 deg): 16-23% right, 43-70% too near. Same in all models:
+  walkval32, slant64, slant32, rawcomp32. The slant weight only makes fewer slanted reports, not fewer arcs.
+- Geometric post-filter tried (replay_dbg drop_arcs: a run of neighbouring reports at the same range within
+  3-5 cm keeps only its middle +-1-2 directions): **worse everywhere**. walkval32 walk_11 near found 44.0 -> 39.3
+  (best setting) / 32.8, walk_14 69.0 -> 62.4 / 51.7; arc share on slanted walls unchanged (10.6%). Same-range
+  runs are mostly real walls seen nearly square-on and close obstacles; the arc reports are not in long
+  same-range runs (gaps or a few cm of spread break them). Matches the earlier live_check_1 result
+  (flat-wall leakage filter lowered the score). Do not retry.
+- What does work against arcs: the map with motion (an arc moves with the robot, a wall stays).
+- Per 15 deg band (live replay, reports right walk_11 / walk_14, walkval32; slant64 the same within 3 points):
+  0-15: 69 / 87%, 15-30: 63 / 82%, 30-45: 46 / 69%, **45-60: 29 / 40%**, 60-90: 22 / 16%. Arc reports 0.3-0.5%,
+  3-4%, 9-10%, 9-12%, 9-12%. Past 45 deg most reports are wrong; 45-90 holds about half of all arc reports.
+- **Training-label test queued**: `ECHO_NOTHING_ABOVE_DEG=45` (config.NOTHING_ABOVE_DEG, data.py, commit 4b43648 on
+  experiments): walls hit at more than 45 deg get the label "nothing" in training only (15% of the training wall
+  labels; > 60 deg would be 5.3%). Checked on the real data (~/claude_tmp/nothing_check.py): only those labels
+  change, val untouched. Run nothing45_32 (32 ch, 60 epochs) 935129 / 935130 from ~/p7-exp3. Judge it by the
+  band replay (arc share and right % per band) and near found, against walkval32 / seed1_32.
+
+### rawcomp32 seed 1 (2026-12-04): the walking gain does not hold
+rawcomp32_s1 (run 20261204-055348-32ch, ~/p7-exp2, best val 26.5): test 28.3/27.7, 22.3/67.4, 14.2/**60.5**
+(score / missed near). Seed 0 had walk_11 missed 53.4. The two seeds differ by 7 points, so rawcomp32's 4-point
+walking gain was noise. **Raw + compensated stack: no proven gain**; slant64's lead is also from one seed only.
+Queued slant64_s1 (ECHO_SEED=1, otherwise slant64) 935131 / 935132 from ~/p7-exp3, starts when rawslant64 ends (~noon), ~6 h.
+
+### Results 2026-12-04 midday (test score / missed near, hallway, cluttered_room, walk_11)
+- **nothing45_32** (run 20261204-091319-32ch, ~/p7-exp3, best val 29.3): 31.4/24.4, 23.3/69.6, 15.0/56.0;
+  range error **33/33/41 cm** (baselines 40-43/37-42/46-51), false alarms hallway / walk_11 **22.7 / 12.7%**
+  (baselines 28-31 / 13-19). Same score and misses as the baseline, clearly more precise: the slant32 precision
+  gain without its score loss. Band replay (live, vs walkval32): reports right 52.2 / 73.6% (walkval32 46.9 /
+  67.0) on walk_11 / walk_14, and higher in every band below 45 deg (walk_11 0-15: 73 vs 69, 15-30: 67 vs 63,
+  30-45: 53 vs 46). Reports on walls past 45 deg -39%, arc reports -25% / -10% in total (most arcs are at 30-45 deg,
+  unchanged labels). Found 16.9 / 38.7% (vs 18.4 / 42.1), near found 41.8 / 68.0 (vs 44.0 / 69.0, within noise).
+  **More trustworthy scan, arcs reduced but not removed**; the map with motion stays the main cure.
+- rawslant64 (run 20261204-055348-64ch, ~/p7-exp2): 29.5/26.2, 25.4/66.1, 14.8/60.4: no gain, dropped.
+- Queued nothing45_64 935220 / 935221 (64 ch, ECHO_NOTHING_ABOVE_DEG=45, from ~/p7-exp3, ~6 h): the label change
+  on the bigger net, the likely final model if slant64_s1 confirms that 64 ch helps.
+
+### Results 2026-12-04 evening: slant64 seed 1 and nothing45_64 (score / missed near, range error)
+- **slant64_s1** (run 20261204-102656-64ch, ~/p7-exp3, best epoch 6): 31.3/25.7, 23.8/72.6, 14.6/61.2; range error
+  36/38/42 cm. slant64 seed 0 was 31.6/23.8, 24.9/68.2, 16.1/50.8: **its lead does not repeat**, walk missed 61%
+  is worse than walkval32 (54%). Same story as rawcomp32: single-seed wins on walk_11 are noise.
+- **nothing45_64** (run 20261204-132216-64ch, ~/p7-exp3, best epoch 10): 30.8/23.8, 25.3/68.7, 15.2/55.0; range
+  error **35/34/44 cm** (walkval32 40/39/48), false alarms 26.0 / 17.3%. Score and misses equal to walkval32.
+- **Conclusion of the experiment week:** no setting beats walkval32 on score or missed near beyond the seed spread
+  (~3 points). The one effect that repeats across two nets (nothing45_32 and _64) is **precision**: range error
+  -5 cm, fewer false alarms, fewer arc reports live. walkval32 stays on Spot for the exam; nothing45 is the
+  "something new" candidate, to be A/B'd live on Spot.
+- Pitfalls: pushing to the Jetson's checked-out branch moves the branch but not the files: run
+  `git checkout HEAD -- src` there after a push. `pkill -f <pattern>` inside `bash -c "...<pattern>..."` kills its own shell.
+- Memory over pings: /echo_map (log-odds, odometry) is that layer; on walk_11 1 s of memory cut missed near
+  obstacles 54% -> 18%, so judge the rig by the map, not single scans. Needs Spot odometry when walking.
 
 - `ssh gr762@192.168.1.101`, only reachable when the robot is on. Teammates share it: check `who` first.
 - It runs the `machine-learning` branch, maybe with uncommitted live changes (echo_scan acceptance thresholds,
