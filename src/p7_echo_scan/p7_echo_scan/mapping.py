@@ -21,14 +21,15 @@ class EchoGrid:
     def __init__(self, size_m=20.0, resolution_m=0.05):
         self.res = resolution_m
         self.n = round(size_m / resolution_m)
-        self.origin = -size_m / 2  #grid centred on the odom origin
+        self.x0 = self.y0 = -size_m / 2  #grid corner in odom (centred on the odom origin; echo_map moves it to the first pose)
         self.logodds = np.zeros((self.n, self.n), np.float32)  #[row = y, column = x]
         self.seen = np.zeros((self.n, self.n), bool)
+        self.l_free, self.l_max = L_FREE, L_MAX  #echo_map parameters free_logodds, max_logodds
 
     def cells(self, x, y):
         #-> flat cell index of each point, and whether it is on the grid
-        col = np.floor((x - self.origin) / self.res).astype(int)
-        row = np.floor((y - self.origin) / self.res).astype(int)
+        col = np.floor((x - self.x0) / self.res).astype(int)
+        row = np.floor((y - self.y0) / self.res).astype(int)
         ok = (col >= 0) & (col < self.n) & (row >= 0) & (row < self.n)
         return row * self.n + col, ok
 
@@ -52,15 +53,20 @@ class EchoGrid:
         hit_cells, l_hit = hit_cells[hok], hit_logodds(s[hok])
         free_cells = np.setdiff1d(free_cells[ok], hit_cells)  #once per scan; a hit wins over a pass in the same scan
         flat = self.logodds.ravel()
-        flat[free_cells] += L_FREE
+        flat[free_cells] += self.l_free
         order = np.argsort(-l_hit)  #several rays in one cell: the surest counts, once
         cells, first = np.unique(hit_cells[order], return_index=True)
         flat[cells] += l_hit[order][first]
-        np.clip(self.logodds, L_MIN, L_MAX, out=self.logodds)
+        np.clip(self.logodds, L_MIN, self.l_max, out=self.logodds)
         self.seen.ravel()[free_cells] = True
         self.seen.ravel()[cells] = True
 
     def occupancy(self):
-        #-> int8 [n, n]: 0-100 = probability occupied, -1 = never seen (nav_msgs/OccupancyGrid convention)
-        p = 100 / (1 + np.exp(-self.logodds))
-        return np.where(self.seen, np.round(p), -1).astype(np.int8)
+        #-> int8 grid of the seen rectangle only (0-100 = probability occupied, -1 = never seen, nav_msgs/OccupancyGrid
+        #convention) and its first row and column: the message grows with the explored area, not the reserved one
+        rows, cols = np.flatnonzero(self.seen.any(axis=1)), np.flatnonzero(self.seen.any(axis=0))
+        if len(rows) == 0:
+            return np.full((1, 1), -1, np.int8), 0, 0
+        box = np.s_[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+        p = 100 / (1 + np.exp(-self.logodds[box]))
+        return np.where(self.seen[box], np.round(p), -1).astype(np.int8), rows[0], cols[0]

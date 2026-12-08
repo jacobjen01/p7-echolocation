@@ -166,3 +166,25 @@ def ping_to_image(audio, temperature_c, templates=None, direct=None):
 
     strength = np.abs(beam).reshape(config.N_DIRECTIONS, config.BEAMS_PER_ROW, -1).max(axis=1) * RANGES_M**2  #strongest beam per row, undo spreading
     return np.log(strength / (np.median(strength) + 1e-12) + 1e-12).astype(np.float32)  #1e-12 avoids log(0)
+
+
+def motion_compensate(images, poses):
+    #images [K, 64, 512] newest ping first, poses [K, 3] odom (x m, y m, yaw rad) of each ping
+    #-> the older images moved into the newest ping's frame, so a real wall sits in the same pixel in every ping
+    #(leakage and ghosts do not). Turn = roll the rows, move = shift each row's ranges. NaN pose: unchanged.
+    #ponytail: robot pose used as array pose (lever arm ignored, ~1-3 cm when turning) and far-field shift (exact past ~0.5 m)
+    if not np.isfinite(poses).all():
+        return images
+    out = images.copy()
+    angles = np.radians(config.DIRECTION_MIN_DEG + config.DIRECTION_STEP_DEG * np.arange(config.N_DIRECTIONS))
+    bin_m = (config.RANGE_MAX_M - config.RANGE_MIN_M) / config.N_RANGE_BINS
+    x0, y0, yaw0 = poses[0]
+    for k in range(1, len(images)):
+        dx, dy = poses[k, 0] - x0, poses[k, 1] - y0
+        tx, ty = np.cos(yaw0) * dx + np.sin(yaw0) * dy, -np.sin(yaw0) * dx + np.cos(yaw0) * dy  #old position, newest frame
+        turn = np.arctan2(np.sin(poses[k, 2] - yaw0), np.cos(poses[k, 2] - yaw0))
+        image = np.roll(images[k], round(np.degrees(turn) / config.DIRECTION_STEP_DEG), axis=0)
+        shift = np.round((tx * np.cos(angles) + ty * np.sin(angles)) / bin_m).astype(int)  #(64,) range change, bins
+        cols = np.clip(np.arange(config.N_RANGE_BINS) - shift[:, None], 0, config.N_RANGE_BINS - 1)
+        out[k] = np.take_along_axis(image, cols, axis=1)
+    return out

@@ -28,5 +28,6 @@ def generate_launch_description():
         Node(package='tf2_ros', executable='static_transform_publisher', name='odom_is_body',
              arguments=['--frame-id', 'odom', '--child-frame-id', 'body'], condition=UnlessCondition(LaunchConfiguration('spot'))),
         Node(package='p7_echo_scan', executable='echo_map', name='echo_map', output='screen',  #needs odom -> mic_array
-             parameters=[{'size_m': 100.0, 'resolution_m': 0.1, 'publish_period_s': 1.0}]),  #1 M cells, ~1 MB/s to Foxglove
+             parameters=[{'size_m': 100.0, 'resolution_m': 0.05, 'publish_period_s': 0.2,
+                         'free_logodds': -0.7, 'max_logodds': 2.0}]),  #only the explored part is sent; a stale cell clears in ~0.3 s
     ])

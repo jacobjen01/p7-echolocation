@@ -12,8 +12,8 @@ import os
 import numpy as np
 import onnxruntime
 from echo_core import config
-from echo_core.frontend import (RANGES_M, TEMPLATE, direct_templates, find_direct, matched_filter, ping_to_image,
-                                sync_session)
+from echo_core.frontend import (RANGES_M, TEMPLATE, direct_templates, find_direct, matched_filter, motion_compensate,
+                                ping_to_image, sync_session)
 
 FS = config.SAMPLE_RATE_HZ
 #Same values as machine_learning/config.py, which the training data was cut with
@@ -25,6 +25,7 @@ BUFFER_S = 4.0  #audio kept per mic; shifted in 1 s steps, not on every block (c
 HISTORY = 100  #pings the sync looks back over (offline: the whole session)
 FIRST_TEMPLATES = 30  #pings before the first per-mic templates; no scans before that (training used per-mic templates)
 TEMPLATES_EVERY = 100  #pings between template refreshes
+UNTRAINED_DEG = (140.0, 158.0)  #the rig's poles hide these directions from the LiDAR: never labelled, never trained -> report nothing
 HEAD = round(config.DIRECT_SEARCH_S * FS) + len(TEMPLATE) + round(config.DIRECT_TEMPLATE_EXTRA_S * FS)  #direct chirp part
 
 
@@ -49,6 +50,8 @@ class EchoScanner:
         self.net = onnxruntime.InferenceSession(onnx_path, options, providers=[
             ("TensorrtExecutionProvider", trt), ("CUDAExecutionProvider", {"use_tf32": 0}), "CPUExecutionProvider"])
         self.device = self.net.get_providers()[0]
+        directions = self.settings["DIRECTION_MIN_DEG"] + self.settings["DIRECTION_STEP_DEG"] * np.arange(self.settings["N_DIRECTIONS"])
+        self.untrained = (directions >= UNTRAINED_DEG[0]) & (directions <= UNTRAINED_DEG[1])  #(64,)
         self.window = round(config.PING_WINDOW_S * FS)
         self.before = round(PRE_CHIRP_S * FS)
         self.buffer = np.zeros((config.N_MICS, round(BUFFER_S * FS)), dtype=np.int16)
@@ -61,7 +64,13 @@ class EchoScanner:
         self.heads, self.found = collections.deque(maxlen=HISTORY), collections.deque(maxlen=HISTORY)
         self.templates = None
         self.pings = 0
-        self.images = collections.deque(maxlen=self.settings["N_PINGS_STACKED"])
+        #MOTION (machine_learning config): 1 = older pings moved into the newest ping's frame with /odom,
+        #2 = raw stack + moved older pings (N_PINGS_STACKED then counts input images: 2 x pings - 1)
+        self.motion = self.settings.get("MOTION", 0)
+        n = self.settings["N_PINGS_STACKED"]
+        n = (n + 1) // 2 if self.motion == 2 else n
+        self.images, self.poses = collections.deque(maxlen=n), collections.deque(maxlen=n)
+        self.odom = collections.deque(maxlen=100)  #(time s, x m, y m, yaw rad) of /odom, 5 s at 20 Hz
 
     def add(self, first_samples, data, stamp_s):
         #One /recordings message: first_sample [7], data 7 x int16 [n], header stamp (s, taken at the block's start)
@@ -137,11 +146,23 @@ class EchoScanner:
         #Synced direct-chirp samples [7] of the newest ping, None while warming up. Only needed for pings that get a scan.
         return None if self.templates is None else sync_session(np.stack(self.found))[-1]
 
-    def scan(self, ping, direct, temperature_c):
-        #-> range_m [64] (inf = nothing or unsure), sigma_m [64]
+    def pose_at(self, t):
+        #/odom pose (x, y, yaw) nearest to time t, as step 1 picks it for training; NaN without /odom
+        if not self.odom:
+            return np.full(3, np.nan)
+        odom = np.array(self.odom)
+        return odom[np.abs(odom[:, 0] - t).argmin(), 1:]
+
+    def scan(self, ping, direct, temperature_c, pose=None):
+        #-> range_m [64] (inf = nothing or unsure), sigma_m [64]. pose: pose_at(chirp time), used by motion models only
         self.images.appendleft(ping_to_image(ping, temperature_c, self.templates, direct))
-        stack = list(self.images) + [self.images[-1]] * (self.images.maxlen - len(self.images))  #start: repeat, as in training
-        logits = self.net.run(None, {"image": np.stack(stack)[None].astype(np.float32)})[0][0]  #(64, 513)
+        self.poses.appendleft(np.full(3, np.nan) if pose is None else pose)
+        pad = self.images.maxlen - len(self.images)  #start: repeat the oldest, as in training (same pose: no motion)
+        stack = np.stack(list(self.images) + [self.images[-1]] * pad).astype(np.float32)
+        if self.motion:
+            moved = motion_compensate(stack, np.array(list(self.poses) + [self.poses[-1]] * pad))  #unchanged if a pose is NaN
+            stack = moved if self.motion == 1 else np.concatenate([stack, moved[1:]])
+        logits = self.net.run(None, {"image": stack[None]})[0][0]  #(64, 513)
         p = np.exp(logits - logits.max(axis=1, keepdims=True))
         p /= p.sum(axis=1, keepdims=True)
         n = self.settings["N_RANGE_BINS"]
@@ -149,7 +170,7 @@ class EchoScanner:
         q = p[:, :n] / np.maximum(p[:, :n].sum(axis=1, keepdims=True), 1e-12)
         mean = q @ RANGES_M
         sigma = np.sqrt((q * (RANGES_M - mean[:, None]) ** 2).sum(axis=1))
-        valid = ~nothing & (sigma <= self.settings["SIGMA_REJECT_M"] + self.settings["SIGMA_REJECT_PER_M"] * mean)
+        valid = ~nothing & (sigma <= self.settings["SIGMA_REJECT_M"] + self.settings["SIGMA_REJECT_PER_M"] * mean) & ~self.untrained
         return np.where(valid, RANGES_M[p[:, :n].argmax(axis=1)], np.inf), sigma
 
     def chirp_time(self, chirp):
