@@ -25,7 +25,7 @@ BUFFER_S = 4.0  #audio kept per mic; shifted in 1 s steps, not on every block (c
 HISTORY = 100  #pings the sync looks back over (offline: the whole session)
 FIRST_TEMPLATES = 30  #pings before the first per-mic templates; no scans before that (training used per-mic templates)
 TEMPLATES_EVERY = 100  #pings between template refreshes
-UNTRAINED_DEG = (140.0, 158.0)  #the rig's poles hide these directions from the LiDAR: never labelled, never trained -> report nothing
+UNTRAINED_DEG = (140.0, 158.0)  #the rig's poles hide these directions from the LiDAR: never labelled, never trained -> NaN
 HEAD = round(config.DIRECT_SEARCH_S * FS) + len(TEMPLATE) + round(config.DIRECT_TEMPLATE_EXTRA_S * FS)  #direct chirp part
 
 
@@ -154,7 +154,7 @@ class EchoScanner:
         return odom[np.abs(odom[:, 0] - t).argmin(), 1:]
 
     def scan(self, ping, direct, temperature_c, pose=None):
-        #-> range_m [64] (inf = nothing or unsure), sigma_m [64]. pose: pose_at(chirp time), used by motion models only
+        #-> range_m [64] (inf = nothing, NaN = unsure or untrained direction), sigma_m [64]. pose: pose_at(chirp time), used by motion models only
         self.images.appendleft(ping_to_image(ping, temperature_c, self.templates, direct))
         self.poses.appendleft(np.full(3, np.nan) if pose is None else pose)
         pad = self.images.maxlen - len(self.images)  #start: repeat the oldest, as in training (same pose: no motion)
@@ -170,8 +170,10 @@ class EchoScanner:
         q = p[:, :n] / np.maximum(p[:, :n].sum(axis=1, keepdims=True), 1e-12)
         mean = q @ RANGES_M
         sigma = np.sqrt((q * (RANGES_M - mean[:, None]) ** 2).sum(axis=1))
-        valid = ~nothing & (sigma <= self.settings["SIGMA_REJECT_M"] + self.settings["SIGMA_REJECT_PER_M"] * mean) & ~self.untrained
-        return np.where(valid, RANGES_M[p[:, :n].argmax(axis=1)], np.inf), sigma
+        unsure = ~nothing & (sigma > self.settings["SIGMA_REJECT_M"] + self.settings["SIGMA_REJECT_PER_M"] * mean)
+        ranges = np.where(nothing, np.inf, RANGES_M[p[:, :n].argmax(axis=1)])
+        ranges[unsure | self.untrained] = np.nan
+        return ranges, sigma
 
     def chirp_time(self, chirp):
         return self.clock[1] + (chirp - self.clock[0]) / FS

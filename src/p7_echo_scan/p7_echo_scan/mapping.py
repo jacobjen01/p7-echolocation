@@ -1,6 +1,6 @@
 #Occupancy grid from echo scans, no ROS. Each cell holds the log-odds of being occupied.
 #A ray clears the cells it passes through and marks the cell it ends in, weighted by sigma (sure hits count more).
-#Directions with no report (inf: nothing OR unsure) change nothing: the scan cannot tell the two apart.
+#Directions with no report (inf = nothing, NaN = unsure or untrained) change nothing.
 #Why it helps: when the robot moves or turns, leakage and ghosts move with it and get cleared by later rays,
 #real walls stay put in the room and keep collecting hits.
 import numpy as np
@@ -34,7 +34,7 @@ class EchoGrid:
         return row * self.n + col, ok
 
     def add_scan(self, x0, y0, yaw, angles, ranges, sigma, range_min):
-        #Pose of the scan frame in the map (m, rad); per beam: angle (rad, scan frame), range (m, inf = none), sigma (m)
+        #Pose of the scan frame in the map (m, rad); per beam: angle (rad, scan frame), range (m, inf or NaN = none), sigma (m)
         hit = np.isfinite(ranges)
         if not hit.any():
             return

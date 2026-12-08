@@ -1,5 +1,5 @@
 #ROS 2 node: /recordings (p7_cpp_recorder) -> /echo_scan (sensor_msgs/LaserScan) in frame mic_array.
-#64 beams from -180 deg in 5.625 deg steps, range inf = nothing or unsure, intensities = sigma (m, uncertainty).
+#64 beams from -180 deg in 5.625 deg steps, range inf = nothing, NaN = unsure or untrained direction (REP 117), intensities = sigma (m, uncertainty).
 #Audio is subscribed best effort: a slow reliable reader makes the recorder wait and its mics overflow (seen on
 #the Jetson). A worker thread does the processing, so receiving never waits for a scan. Every new chirp joins
 #the sync, only the newest gets a scan: if the CPU is slower than the chirps, pings are skipped, not queued.
